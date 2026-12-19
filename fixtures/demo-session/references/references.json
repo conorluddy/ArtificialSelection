@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0.0",
+  "references": [
+    {
+      "id": "palette-swatch",
+      "file": "palette-swatch.png",
+      "role": "guide",
+      "sha256": "9b3ef2c331c788059d7cc73c2f216c78b8045bc0f800b1349f27ee8342ac9d26",
+      "provenance": {
+        "kind": "file",
+        "source_path": "inputs/palette-swatch.png"
+      },
+      "note": "The orange I keep coming back to.",
+      "added_at": "2026-12-01T09:00:00.000Z"
+    }
+  ]
+}

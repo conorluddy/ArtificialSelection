@@ -1,0 +1,13 @@
+{
+  "schema_version": "1.0.0",
+  "id": "v02",
+  "number": 2,
+  "image": "variants/v02.png",
+  "tool": "svg",
+  "settings": {
+    "layout": "split"
+  },
+  "seed": 102,
+  "responds_to": [],
+  "created_at": "2026-12-01T09:10:00.000Z"
+}

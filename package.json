@@ -1,0 +1,52 @@
+{
+  "name": "artificialselection",
+  "version": "0.1.0",
+  "description": "A local MCP server where a person and an agent iterate on static designs in rounds: the agent renders variants, the person marks, rates and notes them in a review page, the agent reads the judgments.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "artificialselection": "./dist/bin.js"
+  },
+  "files": [
+    "dist",
+    "NOTICE"
+  ],
+  "scripts": {
+    "build": "pnpm build:server && pnpm build:app",
+    "build:server": "tsc -p tsconfig.build.json",
+    "build:tokens": "tsx scripts/tokens/buildTokensCss.ts",
+    "build:app": "pnpm build:tokens && vite build --config app/vite.config.ts",
+    "dev": "pnpm build:tokens && vite --config app/vite.config.ts",
+    "check": "biome check . && tsc -p tsconfig.json && tsc -p app/tsconfig.json",
+    "format": "biome check --write .",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "verify": "pnpm check && pnpm test && pnpm build",
+    "whatwhy": "node scripts/whatwhy.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.6.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.6",
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@playwright/test": "^1.64.1",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
+    "@types/node": "^26.6.5",
+    "@types/react": "18.3.29",
+    "@types/react-dom": "18.3.7",
+    "@vitejs/plugin-react": "^6.3.0",
+    "jsdom": "30.1.3",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.0.5"
+  }
+}

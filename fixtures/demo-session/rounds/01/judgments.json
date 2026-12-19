@@ -1,0 +1,57 @@
+{
+  "schema_version": "1.0.0",
+  "round": 1,
+  "locked": true,
+  "regions": [
+    {
+      "id": "m-01",
+      "variant_id": "v02",
+      "number": 1,
+      "rect": {
+        "x_px": 8,
+        "y_px": 6,
+        "width_px": 40,
+        "height_px": 12
+      },
+      "element_label": null,
+      "created_at": "2026-12-01T09:40:00.000Z"
+    },
+    {
+      "id": "m-02",
+      "variant_id": "v03",
+      "number": 2,
+      "rect": {
+        "x_px": 0,
+        "y_px": 0,
+        "width_px": 64,
+        "height_px": 40
+      },
+      "element_label": null,
+      "created_at": "2026-12-01T09:45:00.000Z"
+    }
+  ],
+  "judgments": [
+    {
+      "id": "j-01",
+      "region_id": "m-01",
+      "rating": 4,
+      "note": "Good split, headline too light.",
+      "category": {
+        "id": "type",
+        "name": "Typography",
+        "guidance": "Weight, size and spacing of the headline."
+      },
+      "created_at": "2026-12-01T09:40:00.000Z",
+      "updated_at": "2026-12-01T09:41:00.000Z"
+    },
+    {
+      "id": "j-02",
+      "region_id": "m-02",
+      "rating": 1,
+      "note": "Too quiet overall.",
+      "category": null,
+      "created_at": "2026-12-01T09:45:00.000Z",
+      "updated_at": "2026-12-01T09:45:00.000Z"
+    }
+  ]
+}
