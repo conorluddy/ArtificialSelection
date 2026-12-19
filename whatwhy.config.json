@@ -1,0 +1,22 @@
+{
+  "baseBranch": "main",
+  "directories": {
+    "adr": "docs/adr",
+    "prd": "docs/prd"
+  },
+  "rules": {
+    "structure": "error",
+    "immutability": "error",
+    "traceability": "warn",
+    "architecture": "warn"
+  },
+  "architecturalPaths": [
+    "**/package.json",
+    "whatwhy.config.json",
+    "scripts/whatwhy.mjs",
+    ".githooks/**",
+    ".github/workflows/**",
+    "**/migrations/**",
+    "**/Dockerfile"
+  ]
+}
