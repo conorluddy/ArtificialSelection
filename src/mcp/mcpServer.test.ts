@@ -298,6 +298,24 @@ describe("starting in the wrong place", () => {
     }
   }, 30_000);
 
+  test("a failure nobody planned for still comes back in the agreed shape", async () => {
+    const blocked = createTemporaryRoot();
+    // A file where the sessions folder belongs: creating a session cannot make its directory.
+    writeFileSync(join(blocked, "selection"), "in the way");
+    const stuck = await connectAgent({ root: blocked });
+    try {
+      const answer = await stuck.call<{ code: string; message: string; retryable: boolean }>("open_session", {
+        session: "poster",
+        brief: BRIEF,
+      });
+      expect(answer.isError).toBe(true);
+      expect(Object.keys(answer.data).sort()).toEqual(["code", "message", "retryable"]);
+      expect(answer.data.code).toBe("STUDIO_UNEXPECTED");
+    } finally {
+      await stuck.close();
+    }
+  }, 30_000);
+
   test("without --root the server uses the directory it was started in", async () => {
     const workingDirectory = createTemporaryRoot();
     mkdirSync(join(workingDirectory, "selection"));

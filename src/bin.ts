@@ -49,6 +49,10 @@ const stdio = serveStdio(() => createMcpServer(version, dependencies), {
   onerror: (error) => log("mcp_error", { message: error.message }),
 });
 
+// Last resort: one bad request or file must not end the agent's session. Say what happened and carry on.
+process.on("uncaughtException", (error) => log("uncaught_exception", { message: error.message }));
+process.on("unhandledRejection", (reason) => log("unhandled_rejection", { message: String(reason) }));
+
 const shutDown = async () => {
   await Promise.allSettled([stdio.close(), http.value.close()]);
   process.exit(0);

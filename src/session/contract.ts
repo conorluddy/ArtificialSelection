@@ -31,8 +31,10 @@ export const SESSION_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,79}$/;
 export const ROUND_DIRECTORY_PATTERN = /^\d{2}$/;
 /** A variant ID: also its JSON file name and image stem. */
 export const VARIANT_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,63}$/;
-/** A variant's image, relative to the round folder. */
-export const VARIANT_IMAGE_PATTERN = /^variants\/[^/]+\.(png|jpg|jpeg|webp)$/;
+/** A file the review page will serve: letters, digits, dot, dash and underscore only, so its URL needs no escaping. */
+export const SAFE_FILE_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+/** A variant's image, relative to the round folder; its name is a safe file name. */
+export const VARIANT_IMAGE_PATTERN = /^variants\/[A-Za-z0-9][A-Za-z0-9._-]{0,127}\.(png|jpg|jpeg|webp)$/;
 
 /** rounds/01, rounds/02 … for a round number. */
 export function roundDirectoryName(roundNumber: number): string {

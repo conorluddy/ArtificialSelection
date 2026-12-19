@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { readSession, validateSession } from "./readSession.js";
@@ -58,6 +58,46 @@ describe("session validation", () => {
       d.safe_zone = "tiktok";
     });
     expect(codes(session)).toContain("STUDIO_SCHEMA_INVALID");
+  });
+
+  test.each<[string, Damage]>([
+    [
+      "a link that points nowhere among the variants",
+      (s) => symlinkSync(join(s, "gone.png"), join(s, "rounds/02/variants/ghost.png")),
+    ],
+    [
+      "a link that points nowhere among the references",
+      (s) => symlinkSync(join(s, "gone.png"), join(s, "references/ghost.png")),
+    ],
+    [
+      "a file where the rounds folder belongs",
+      (s) => {
+        rmSync(join(s, "rounds"), { recursive: true });
+        writeFileSync(join(s, "rounds"), "x");
+      },
+    ],
+    [
+      "a file where a variants folder belongs",
+      (s) => {
+        rmSync(join(s, "rounds/02/variants"), { recursive: true });
+        writeFileSync(join(s, "rounds/02/variants"), "x");
+      },
+    ],
+    ["a folder named like a variant record", (s) => mkdirSync(join(s, "rounds/02/variants/v09.json"))],
+    [
+      "a folder where the brief belongs",
+      (s) => {
+        rmSync(join(s, "brief.json"));
+        mkdirSync(join(s, "brief.json"));
+      },
+    ],
+  ])("a folder in an odd state is reported, never thrown: %s", (_scenario, damage) => {
+    const { session } = rootWithDemoSession();
+    damage(session);
+    expect(() => validateSession(session)).not.toThrow();
+    for (const issue of validateSession(session)) {
+      expect(issue).toMatchObject({ code: expect.stringMatching(/^STUDIO_/), message: expect.any(String) });
+    }
   });
 
   test.each<[string, string, Damage]>([

@@ -25,6 +25,33 @@ export function validateSession(sessionDirectory: string): SessionIssue[] {
 
 /** Loads a session with its problems. Documents that failed their schema are absent from `session`. */
 export function readSession(sessionDirectory: string): { session: LoadedSession; issues: SessionIssue[] } {
+  try {
+    return readSessionFolder(sessionDirectory);
+  } catch (error) {
+    // A folder in a state nothing here anticipated (a file where a folder belongs, a file that cannot be read)
+    // is still a problem to report, not a crash.
+    const empty = {
+      id: basename(sessionDirectory),
+      brief: undefined,
+      references: undefined,
+      referenceFiles: new Map(),
+      rounds: [],
+    };
+    const message = `The session folder could not be read: ${error instanceof Error ? error.message : error}`;
+    const suggestion =
+      "Check that the path named is a readable file or folder of the kind the session layout expects.";
+    return {
+      session: empty,
+      issues: [
+        { code: "STUDIO_SESSION_UNREADABLE", message, retryable: false, file: "", path: "", suggestion },
+      ],
+    };
+  }
+}
+
+// === PRIVATE HELPERS ===
+
+function readSessionFolder(sessionDirectory: string): { session: LoadedSession; issues: SessionIssue[] } {
   const issues: SessionIssue[] = [];
   const read = <Schema extends z.ZodType>(file: string, schema: Schema) =>
     readDocument(sessionDirectory, file, schema, issues);
@@ -58,8 +85,6 @@ export function readSession(sessionDirectory: string): { session: LoadedSession;
   };
   return { session, issues: [...issues, ...checkSession(session)] };
 }
-
-// === PRIVATE HELPERS ===
 
 function readRound(sessionDirectory: string, name: string, issues: SessionIssue[]): LoadedRound {
   const roundPath = `${SESSION_PATHS.rounds}/${name}`;

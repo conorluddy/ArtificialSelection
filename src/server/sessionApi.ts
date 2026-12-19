@@ -2,10 +2,15 @@ import { existsSync, type FSWatcher, readFileSync, realpathSync, statSync, watch
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, join, sep } from "node:path";
 import { API_PREFIX, WRITE_HEADER } from "../product.js";
-import { ROUND_DIRECTORY_PATTERN, SESSION_ID_PATTERN, SESSION_PATHS } from "../session/contract.js";
+import {
+  ROUND_DIRECTORY_PATTERN,
+  SAFE_FILE_NAME_PATTERN,
+  SESSION_ID_PATTERN,
+  SESSION_PATHS,
+} from "../session/contract.js";
 import { describeRound, describeSession, listSessions } from "../session/describeSession.js";
 import { judgeRound, putJudgments, type RoundLocation } from "../session/judgmentWrites.js";
-import { roundRecordSchema } from "../session/records.js";
+import { type RoundRecord, roundRecordSchema } from "../session/records.js";
 import type { StudioError } from "../session/result.js";
 import { readJson } from "../session/sessionFiles.js";
 import { type StudioContext, sessionDirectoryFor } from "../session/sessionOperations.js";
@@ -34,7 +39,6 @@ const IMAGE_TYPES: Record<string, string> = {
   ".webp": "image/webp",
   ".svg": "image/svg+xml",
 };
-const SAFE_FILE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const SESSIONS_SEGMENT = "sessions";
 
 // === PUBLIC API ===
@@ -108,20 +112,14 @@ function routeSession(exchange: Exchange, session: string, rest: string[]) {
 
 function routeRound(exchange: Exchange, sessionDirectory: string, roundName: string, tail: string[]) {
   const roundDirectory = join(sessionDirectory, SESSION_PATHS.rounds, roundName);
-  const round = roundRecordSchema.safeParse(readJson(join(roundDirectory, SESSION_PATHS.roundFile)));
-  if (!round.success) {
-    return sendProblem(
-      exchange,
-      404,
-      "STUDIO_ROUND_MISSING",
-      `Round ${roundName} is missing or its round.json is damaged.`,
-    );
+  const round = readRound(roundDirectory);
+  if (!round) {
+    return sendRoundMissing(exchange, roundName);
   }
-  const location: RoundLocation = { sessionDirectory, roundDirectory, round: round.data };
   const [action, file, ...extra] = tail;
   const isGet = exchange.method === "GET";
   if (action === undefined && isGet) {
-    return sendJson(exchange, 200, describeRound(roundDirectory, round.data));
+    return sendJson(exchange, 200, describeRound(roundDirectory, round));
   }
   if (action === SESSION_PATHS.variants && file !== undefined && extra.length === 0 && isGet) {
     return serveImage(exchange, sessionDirectory, [
@@ -132,12 +130,16 @@ function routeRound(exchange: Exchange, sessionDirectory: string, roundName: str
     ]);
   }
   if ((action === "judgments" || action === "judge") && file === undefined) {
-    return routeWrite(exchange, location, action);
+    return routeWrite(exchange, { sessionDirectory, roundDirectory, roundName }, action);
   }
   sendProblem(exchange, 404, "NOT_FOUND", "Unknown session path.");
 }
 
-function routeWrite(exchange: Exchange, location: RoundLocation, action: "judgments" | "judge") {
+function routeWrite(
+  exchange: Exchange,
+  place: { sessionDirectory: string; roundDirectory: string; roundName: string },
+  action: "judgments" | "judge",
+) {
   const expectedMethod = action === "judgments" ? "PUT" : "POST";
   if (exchange.method !== expectedMethod) {
     return sendProblem(exchange, 405, "METHOD_NOT_ALLOWED", `Use ${expectedMethod}.`);
@@ -146,23 +148,56 @@ function routeWrite(exchange: Exchange, location: RoundLocation, action: "judgme
     return sendProblem(exchange, 403, "FORBIDDEN", `Missing ${WRITE_HEADER}: 1 header.`);
   }
   readBody(exchange.request, (body) => {
-    if (body === undefined) {
-      return sendProblem(exchange, 413, "INVALID_ARGUMENT", "Request body too large.");
-    }
-    let parsed: unknown;
+    // This runs after the request handler has returned, so nothing above it catches what it throws.
     try {
-      parsed = JSON.parse(body);
-    } catch {
-      return sendProblem(exchange, 400, "INVALID_ARGUMENT", "The body must be JSON.");
+      writeToRound(exchange, place, action, body);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      sendProblem(exchange, 500, "STUDIO_SERVER_ERROR", `The write failed unexpectedly: ${reason}`, true);
     }
-    if (action === "judgments") {
-      const saved = putJudgments(location, parsed);
-      return saved.ok
-        ? sendJson(exchange, 200, { judgments: saved.value })
-        : sendError(exchange, saved.error);
-    }
-    sendJudged(exchange, location, parsed);
   });
+}
+
+function writeToRound(
+  exchange: Exchange,
+  place: { sessionDirectory: string; roundDirectory: string; roundName: string },
+  action: "judgments" | "judge",
+  body: string | undefined,
+) {
+  if (body === undefined) {
+    return sendProblem(exchange, 413, "INVALID_ARGUMENT", "Request body too large.");
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return sendProblem(exchange, 400, "INVALID_ARGUMENT", "The body must be JSON.");
+  }
+  // Read the round now, not when the request began: another request may have sent it while this body arrived.
+  const round = readRound(place.roundDirectory);
+  if (!round) {
+    return sendRoundMissing(exchange, place.roundName);
+  }
+  const location: RoundLocation = { ...place, round };
+  if (action === "judgments") {
+    const saved = putJudgments(location, parsed);
+    return saved.ok ? sendJson(exchange, 200, { judgments: saved.value }) : sendError(exchange, saved.error);
+  }
+  sendJudged(exchange, location, parsed);
+}
+
+function readRound(roundDirectory: string): RoundRecord | undefined {
+  const round = roundRecordSchema.safeParse(readJson(join(roundDirectory, SESSION_PATHS.roundFile)));
+  return round.success ? round.data : undefined;
+}
+
+function sendRoundMissing(exchange: Exchange, roundName: string) {
+  sendProblem(
+    exchange,
+    404,
+    "STUDIO_ROUND_MISSING",
+    `Round ${roundName} is missing or its round.json is damaged.`,
+  );
 }
 
 function sendJudged(exchange: Exchange, location: RoundLocation, body: unknown) {
@@ -185,7 +220,7 @@ function serveImage(exchange: Exchange, sessionDirectory: string, segments: stri
   const fileName = segments.at(-1) ?? "";
   const isSafe =
     segments.every((segment) => segment !== ".." && !segment.includes("/") && !segment.includes("\\")) &&
-    SAFE_FILE_NAME.test(fileName);
+    SAFE_FILE_NAME_PATTERN.test(fileName);
   const type = IMAGE_TYPES[extname(fileName).toLowerCase()];
   const notFound = () => sendProblem(exchange, 404, "NOT_FOUND", "Not an image in this session.");
   if (!isSafe || !type) {

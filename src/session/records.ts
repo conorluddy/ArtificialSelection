@@ -1,5 +1,10 @@
 import * as z from "zod";
-import { SESSION_ID_PATTERN, VARIANT_ID_PATTERN, VARIANT_IMAGE_PATTERN } from "./contract.js";
+import {
+  SAFE_FILE_NAME_PATTERN,
+  SESSION_ID_PATTERN,
+  VARIANT_ID_PATTERN,
+  VARIANT_IMAGE_PATTERN,
+} from "./contract.js";
 
 // One schema per file in the session folder. Each gives the TypeScript type, the check applied when the file is
 // read, and (through the *Input schemas) the shape of the MCP tool that writes it, so the three cannot drift.
@@ -46,7 +51,7 @@ export const referenceRoleSchema = z.enum(["fixed", "guide"]);
 export const referenceEntrySchema = z.strictObject({
   id: z.string().regex(VARIANT_ID_PATTERN),
   /** A file name inside references/. */
-  file: z.string().regex(/^[^/.][^/]*$/),
+  file: z.string().regex(SAFE_FILE_NAME_PATTERN),
   role: referenceRoleSchema,
   /** sha256 of the copied file, so a changed file is caught. */
   sha256: z.string().regex(/^[0-9a-f]{64}$/),
@@ -155,7 +160,9 @@ export const variantInputSchema = z.strictObject({
     .string()
     .regex(VARIANT_ID_PATTERN)
     .optional()
-    .describe("Defaults to v01, v02 … in the order added. Reusing an ID replaces that variant."),
+    .describe(
+      "Defaults to the image's file name without its extension when the image is already in the variants folder (v03.png is v03), otherwise v01, v02 … in the order added. Reusing an ID replaces that variant.",
+    ),
   tool: variantProvenance.tool,
   settings: variantProvenance.settings.optional(),
   seed: variantProvenance.seed.optional(),

@@ -12,7 +12,7 @@ import {
   variantInputSchema,
 } from "../session/records.js";
 import { addReference } from "../session/references.js";
-import type { Result } from "../session/result.js";
+import type { Result, StudioError } from "../session/result.js";
 import {
   ensureSession,
   type OpenedSession,
@@ -57,9 +57,19 @@ const session = sessionIdSchema.describe(
 
 export function registerTools(server: McpServer, dependencies: ToolDependencies): void {
   const { reviewOrigin } = dependencies;
-  /** Runs a tool against the sessions root, or reports why there is none. */
-  const withContext = (run: (context: StudioContext) => CallToolResult | Promise<CallToolResult>) =>
-    dependencies.context.ok ? run(dependencies.context.value) : toolFailure(dependencies.context.error);
+  /** Runs a tool against the sessions root, or reports why there is none. Nothing a tool throws reaches the host raw. */
+  const withContext = async (
+    run: (context: StudioContext) => CallToolResult | Promise<CallToolResult>,
+  ): Promise<CallToolResult> => {
+    if (!dependencies.context.ok) {
+      return toolFailure(dependencies.context.error);
+    }
+    try {
+      return await run(dependencies.context.value);
+    } catch (error) {
+      return toolFailure(unexpectedError(error));
+    }
+  };
 
   server.registerTool(
     "open_session",
@@ -89,8 +99,10 @@ export function registerTools(server: McpServer, dependencies: ToolDependencies)
         session,
         file: z.string().min(1).describe("Absolute path of the file the person gave."),
         role: referenceRoleSchema
-          .default("guide")
-          .describe("fixed: appears unaltered in every variant. guide: steers the look."),
+          .optional()
+          .describe(
+            "fixed: appears unaltered in every variant. guide: steers the look. Defaults to guide for a new reference; left out for one already added, its role is kept.",
+          ),
         note: z.string().optional().describe("The person's own words about this reference, verbatim."),
       }),
     },
@@ -211,6 +223,16 @@ export function registerTools(server: McpServer, dependencies: ToolDependencies)
 }
 
 // === PRIVATE HELPERS ===
+
+/** A failure nobody planned for, usually the filesystem refusing something, in the same shape as every other error. */
+function unexpectedError(error: unknown): StudioError {
+  const reason = error instanceof Error ? error.message : String(error);
+  return {
+    code: "STUDIO_UNEXPECTED",
+    message: `The tool failed unexpectedly: ${reason}. Check that the sessions root and the session folder are readable and writable, then try again.`,
+    retryable: true,
+  };
+}
 
 /** Where a session stands, so a reopened one can be continued from the files alone. */
 function describeOpenedSession(

@@ -1,4 +1,5 @@
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -201,6 +202,58 @@ describe("judgments and judge endpoints", () => {
 
     expect((await judge("{}")).status).toBe(409);
     expect((await put("02", readJudgments("02"))).status).toBe(409);
+  });
+});
+
+describe("writes that arrive at awkward moments", () => {
+  test("a write to a folder in an odd state gets an answer and the server keeps running", async () => {
+    cpSync(DEMO_FIXTURE_DIRECTORY, join(root, "selection", "odd"), { recursive: true });
+    const variants = join(root, "selection/odd/rounds/02/variants");
+    symlinkSync(join(root, "nowhere.png"), join(variants, "ghost.png"));
+    rmSync(join(root, "selection/odd/references"), { recursive: true });
+    writeFileSync(join(root, "selection/odd/references"), "a file where a folder belongs");
+    const body = readFileSync(join(root, "selection/odd/rounds/02/judgments.json"), "utf8");
+    const response = await fetch(`${origin}${API_PREFIX}/sessions/odd/rounds/02/judgments`, {
+      method: "PUT",
+      headers: writeHeaders,
+      body,
+    });
+    expect(response.status).toBeLessThan(500);
+    expect((await get(`${API_PREFIX}/sessions/odd`)).status).toBe(200);
+  });
+
+  test("a second send that overlaps the first is refused, so the round is judged once", async () => {
+    cpSync(DEMO_FIXTURE_DIRECTORY, join(root, "selection", "twice"), { recursive: true });
+    const { port } = new URL(origin);
+    const slowBody = JSON.stringify({ person_note: "second" });
+    // The slow request sends its headers and half its body, then waits while a whole request completes.
+    const slow = new Promise<number | undefined>((done) => {
+      const request = httpRequest(
+        {
+          host: "127.0.0.1",
+          port,
+          path: `${API_PREFIX}/sessions/twice/rounds/02/judge`,
+          method: "POST",
+          headers: { ...writeHeaders, "content-length": Buffer.byteLength(slowBody) },
+        },
+        (response) => {
+          response.resume();
+          done(response.statusCode);
+        },
+      );
+      request.write(slowBody.slice(0, 5));
+      setTimeout(() => request.end(slowBody.slice(5)), 400);
+    });
+    await new Promise((wait) => setTimeout(wait, 100));
+    const fast = await fetch(`${origin}${API_PREFIX}/sessions/twice/rounds/02/judge`, {
+      method: "POST",
+      headers: writeHeaders,
+      body: JSON.stringify({ person_note: "first" }),
+    });
+    expect(fast.status).toBe(200);
+    expect(await slow).toBe(409);
+    const round = JSON.parse(readFileSync(join(root, "selection/twice/rounds/02/round.json"), "utf8"));
+    expect(round).toMatchObject({ status: "judged", person_note: "first" });
   });
 });
 

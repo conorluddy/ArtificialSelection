@@ -1,5 +1,13 @@
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  type Dirent,
+  existsSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { basename, dirname, join } from "node:path";
 
 // Small file helpers shared by everything that reads or writes a session folder.
@@ -35,32 +43,39 @@ export function sha256OfFile(path: string): string {
   return createHash("sha256").update(readFileSync(path)).digest("hex");
 }
 
-/** Sub-folder names, sorted; dot folders are skipped. */
+/** Sub-folder names, sorted; dot folders are skipped. Empty when the path is missing or is not a folder. */
 export function listDirectories(directory: string): string[] {
-  if (!existsSync(directory)) {
-    return [];
-  }
-  return readdirSync(directory, { withFileTypes: true })
+  return readEntries(directory)
     .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
     .map((entry) => entry.name)
     .sort();
 }
 
-/** File names directly inside a folder, sorted; dot files are skipped. */
+/**
+ * File names directly inside a folder, sorted; dot files are skipped. Links are not followed, so a link that
+ * points nowhere is left out rather than failing the read.
+ */
 export function listFiles(directory: string): string[] {
-  if (!existsSync(directory)) {
-    return [];
-  }
-  return readdirSync(directory)
-    .filter((name) => !name.startsWith(".") && statSync(join(directory, name)).isFile())
+  return readEntries(directory)
+    .filter((entry) => entry.isFile() && !entry.name.startsWith("."))
+    .map((entry) => entry.name)
     .sort();
 }
 
 /** Every file under a folder, as absolute paths. */
 export function listFilesRecursively(directory: string): string[] {
-  return readdirSync(directory, { withFileTypes: true, recursive: true })
+  return readEntries(directory, true)
     .filter((entry) => entry.isFile())
     .map((entry) => join(entry.parentPath, entry.name));
+}
+
+/** A folder's entries, or none when it is missing, is a file, or cannot be read. */
+function readEntries(directory: string, recursive = false): Dirent[] {
+  try {
+    return readdirSync(directory, { withFileTypes: true, recursive });
+  } catch {
+    return [];
+  }
 }
 
 export function removeDirectoryIfEmpty(directory: string): void {
