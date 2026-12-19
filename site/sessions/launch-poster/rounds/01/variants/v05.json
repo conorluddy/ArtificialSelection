@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0.0",
+  "id": "v05",
+  "number": 5,
+  "image": "variants/v05.png",
+  "tool": "svg + rsvg-convert",
+  "settings": {
+    "direction": "specimen label",
+    "type": "Courier New",
+    "palette": [
+      "#c9c2ae",
+      "#fbf8ef",
+      "#1d1d1b",
+      "#b3261e"
+    ],
+    "motif": "museum tag with a KEPT stamp"
+  },
+  "seed": null,
+  "responds_to": [],
+  "created_at": "2026-12-19T23:22:08.624Z"
+}

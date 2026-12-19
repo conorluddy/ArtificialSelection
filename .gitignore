@@ -22,3 +22,6 @@ app/ui/tokens.css
 
 # Screenshots from browser checks.
 .playwright-mcp/
+
+# The project site build mode holds no secrets; it must be committed for the Pages workflow.
+!app/.env.pages

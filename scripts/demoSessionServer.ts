@@ -26,7 +26,9 @@ const server = createServer((request, response) => {
   }
   if (!handleSessionRequest({ rootDirectory, now: () => new Date() }, request, response, path)) {
     response.writeHead(404, { "content-type": "application/json" });
-    response.end(JSON.stringify({ error: { code: "NOT_FOUND", message: "Unknown path.", retryable: false } }));
+    response.end(
+      JSON.stringify({ error: { code: "NOT_FOUND", message: "Unknown path.", retryable: false } }),
+    );
   }
 });
 server.listen(0, "127.0.0.1", () => {

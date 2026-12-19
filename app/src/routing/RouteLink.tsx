@@ -1,4 +1,5 @@
 import type { AnchorHTMLAttributes, MouseEvent } from "react";
+import { toAddress } from "./basePath";
 import type { Route } from "./route.types";
 import { formatRoute } from "./routes";
 import type { Navigate } from "./useRoute";
@@ -20,7 +21,7 @@ export function RouteLink({ to, navigate, onClick, ...anchorAttributes }: RouteL
     event.preventDefault();
     navigate(to);
   };
-  return <a {...anchorAttributes} href={formatRoute(to)} onClick={handleClick} />;
+  return <a {...anchorAttributes} href={toAddress(formatRoute(to))} onClick={handleClick} />;
 }
 
 // === PRIVATE HELPERS ===

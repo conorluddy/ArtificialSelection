@@ -29,6 +29,7 @@
     "devSessionServer.ts",
     "vitest.setup.ts",
     "../scripts/demoSessionServer.ts",
+    "../scripts/exportSiteSessions.ts",
     "../scripts/tokens"
   ]
 }

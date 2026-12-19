@@ -3,7 +3,8 @@ import { createContext, type ReactNode, useContext, useEffect, useState } from "
 import { asId, type WorkspaceId } from "../domain/ids";
 import type { StudioError } from "../domain/result";
 import { createCategoryStore, type KeyValueStorage } from "../session/categoryStore";
-import { createHttpSessionClient, type SessionClient } from "../session/sessionClient";
+import { defaultSessionClient } from "../session/defaultSessionClient";
+import type { SessionClient } from "../session/sessionClient";
 import { createSessionRepository, type SessionRepository } from "../session/sessionRepository";
 import { createDataRevision, type DataRevision } from "./dataRevision";
 
@@ -28,7 +29,7 @@ type ServicesState =
  */
 export function SessionServicesProvider({
   sessionId,
-  client = defaultClient,
+  client = defaultSessionClient,
   storage = browserStorage(),
   failure,
   damaged,
@@ -127,7 +128,6 @@ export function createStudioServices(
 // === PRIVATE HELPERS ===
 
 const ServicesContext = createContext<StudioServices | null>(null);
-const defaultClient = createHttpSessionClient();
 
 function browserStorage(): KeyValueStorage | null {
   try {

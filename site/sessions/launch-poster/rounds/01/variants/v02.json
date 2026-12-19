@@ -1,0 +1,20 @@
+{
+  "schema_version": "1.0.0",
+  "id": "v02",
+  "number": 2,
+  "image": "variants/v02.png",
+  "tool": "svg + rsvg-convert",
+  "settings": {
+    "direction": "population grid",
+    "type": "Helvetica Neue bold",
+    "palette": [
+      "#f4f1ea",
+      "#111111",
+      "#ff4b1f"
+    ],
+    "motif": "36 varied ovals, one filled and circled"
+  },
+  "seed": 4,
+  "responds_to": [],
+  "created_at": "2026-12-19T23:22:03.416Z"
+}

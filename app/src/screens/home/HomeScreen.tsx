@@ -3,11 +3,8 @@ import { type FormEvent, useEffect, useState } from "react";
 import { RouteLink } from "../../routing/RouteLink";
 import type { Route } from "../../routing/route.types";
 import type { Navigate } from "../../routing/useRoute";
-import {
-  createHttpSessionClient,
-  type SessionClient,
-  type SessionSummary,
-} from "../../session/sessionClient";
+import { defaultSessionClient } from "../../session/defaultSessionClient";
+import type { SessionClient, SessionSummary } from "../../session/sessionClient";
 import { ScreenFrame } from "../../shell/ScreenFrame";
 import type { ScreenProps } from "../screen.types";
 import styles from "./HomeScreen.module.css";
@@ -24,7 +21,7 @@ const SESSION_NAME_ERROR =
  */
 export function HomeScreen({
   navigate,
-  client = defaultClient,
+  client = defaultSessionClient,
 }: ScreenProps<"home"> & { client?: SessionClient }) {
   const [sessionName, setSessionName] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -93,8 +90,6 @@ export function HomeScreen({
 }
 
 // === PRIVATE HELPERS ===
-
-const defaultClient = createHttpSessionClient();
 
 const STATUS_LABELS: Record<NonNullable<SessionSummary["latest_round_status"]>, string> = {
   rendering: "RENDERING",

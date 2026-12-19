@@ -2,6 +2,7 @@ import { Button, Divider } from "@ui";
 import type { ReactNode } from "react";
 import { RouteLink } from "../routing/RouteLink";
 import type { Navigate } from "../routing/useRoute";
+import { IS_STATIC_SITE } from "../session/defaultSessionClient";
 import type { Theme } from "../theme/useTheme";
 import styles from "./AppShell.module.css";
 
@@ -48,7 +49,22 @@ export function AppShell({
           {theme === "dark" ? "LIGHT" : "DARK"}
         </Button>
       </header>
+      {IS_STATIC_SITE ? <SiteNotice /> : null}
       <main className={styles.main}>{children}</main>
     </div>
+  );
+}
+
+// === PRIVATE HELPERS ===
+
+/** On the project site only: what the visitor is looking at, and that nothing they do here leaves the tab. */
+function SiteNotice() {
+  return (
+    <p className={styles.siteNotice}>
+      <span className={styles.siteNoticeLabel}>LIVE DEMO</span>
+      This is the review page of Artificial Selection, showing a real round an agent rendered through it.
+      Mark, rate and send as you would: nothing leaves this tab.{" "}
+      <a href="https://github.com/conorluddy/artificialselection#readme">Install it →</a>
+    </p>
   );
 }

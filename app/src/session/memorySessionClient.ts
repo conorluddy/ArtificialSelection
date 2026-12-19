@@ -8,7 +8,8 @@ import {
 import { fail, succeed } from "../domain/result";
 import type { RoundDocument, SessionClient, SessionDocument } from "./sessionClient";
 
-// An in-memory studio server for tests: the same answers and refusals as the real server, without HTTP.
+// An in-memory server: the same answers and refusals as the real one, without HTTP. Tests use it, and so does
+// the project site, which has no server behind it (staticSessionClient.ts).
 
 // === TYPES ===
 
@@ -29,7 +30,11 @@ export interface MemorySessionClient extends SessionClient {
 
 // === PUBLIC API ===
 
-export function createMemorySessionClient(initial: readonly MemorySession[]): MemorySessionClient {
+/** `now` stamps a round when it is sent; fixed by default so tests are repeatable. */
+export function createMemorySessionClient(
+  initial: readonly MemorySession[],
+  now: () => string = () => "2026-12-02T00:00:00.000Z",
+): MemorySessionClient {
   const sessions = new Map(initial.map((entry) => [entry.session.session, structuredClone(entry)]));
   const listeners = new Map<string, Set<() => void>>();
   const roundOf = (sessionId: string, directory: string) =>
@@ -105,7 +110,7 @@ export function createMemorySessionClient(initial: readonly MemorySession[]): Me
       if (client.failWritesWith) {
         return fail("server-failed", client.failWritesWith, true);
       }
-      const judged = markRoundJudged(round.round, { personNote, at: "2026-12-02T00:00:00.000Z" });
+      const judged = markRoundJudged(round.round, { personNote, at: now() });
       if (!judged.ok) {
         return fail("locked", judged.error.message);
       }
