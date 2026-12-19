@@ -1,0 +1,125 @@
+# Artificial Selection
+
+A local MCP server where a person and an agent iterate on static designs (posters, cards, title stills) in rounds. The agent renders image variants with whatever tools it likes. The person opens a local web page, marks regions, rates them 1 to 5, writes notes and presses **Send to agent**. The agent reads those judgments and renders the next round in response.
+
+It renders nothing itself and never calls a model. It is the review surface and the bookkeeping between the two.
+
+Status: 0.1.0, not yet published to npm.
+
+## Install
+
+The server runs on your machine over stdio and serves the review page on `127.0.0.1`. Node 22 or later.
+
+**Claude Code**, from the project you want sessions kept in:
+
+```sh
+claude mcp add --transport stdio artificialselection -- npx -y artificialselection
+```
+
+**Codex**:
+
+```sh
+codex mcp add artificialselection -- npx -y artificialselection
+```
+
+or in `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.artificialselection]
+command = "npx"
+args = ["-y", "artificialselection", "--root", "/path/to/project"]
+```
+
+**From this checkout**, before it is published: `pnpm install && pnpm build`, then use `node /absolute/path/to/dist/bin.js` in place of `npx -y artificialselection`.
+
+Then ask the agent for design directions: "Open a design session for a launch poster, 1080 by 1350, with the copy …".
+
+### Where sessions are kept
+
+Sessions live in `<root>/selection/<session>/`. The root is, in order:
+
+1. `--root <dir>` after the command,
+2. the `ARTIFICIAL_SELECTION_ROOT` environment variable,
+3. the directory the host started the server in.
+
+Desktop hosts start servers with no project directory. If the root is missing, not writable, or the filesystem root, every tool answers with `STUDIO_ROOT_UNUSABLE` and how to set it. With Claude Code, pass it as `--env ARTIFICIAL_SELECTION_ROOT=/path/to/project` before the server name.
+
+### Port
+
+The review page prefers port 5174 (`--port` or `ARTIFICIAL_SELECTION_PORT` to change it) and takes a free port when that one is busy, since each agent session starts its own server. `open_session` returns the real URL. The server ends when the agent session ends; the page then shows saves failing with a retry, and reopening the session picks up from the files.
+
+## The loop
+
+| Tool | Does |
+| --- | --- |
+| `open_session` | Creates a session from a brief (title, direction, required copy, canvas size), or reopens one by name. Returns the folder, the review URL and where the session stands. |
+| `add_reference` | Copies a file the person gave into the session with a role (`fixed` or `guide`) and their note, verbatim. |
+| `start_round` | Opens the next round. Returns the folder for its images. Refused until the last round is judged. |
+| `add_variant` | Registers one rendered image: checks it is a PNG, JPEG or WebP at the canvas size, copies it in if needed, and writes its record. |
+| `ready_round` | Validates the round and hands it to the person, with a summary of what changed and why. |
+| `get_feedback` | Returns the person's judgments with the rules for acting on them, or `pending`. |
+| `list_sessions` | Sessions under the root with their latest round and status. |
+
+Errors are `{ code, message, retryable }`, and the message says what to do next.
+
+There is no skill. The procedure reaches the agent where it is needed: the loop in the server's instructions, round-size guidance and pre-ready checks in the result of `start_round`, and the rules for turning judgments into the next round in the result of `get_feedback`. The text is in `src/mcp/guidance.ts`.
+
+## The session folder
+
+All state is plain files that can be committed. Nothing lives only in memory.
+
+```
+<root>/selection/<session>/
+  brief.json                       what every round is judged against
+  references/references.json       the copied reference files, with role, sha256 and the person's note
+  rounds/<NN>/round.json           rendering → ready → judged, never backwards; the agent's summary
+  rounds/<NN>/variants/<id>.json   how a variant was made and which judgments it responds to, beside its image
+  rounds/<NN>/judgments.json       the person's regions, ratings and notes; locked once the round is sent
+```
+
+Every write validates the whole session afterwards and restores the files if it broke a rule. A damaged folder is reported with the file, the place in it and a suggested fix, on the review page and from the tools. The record shapes are Zod schemas in `src/session/records.ts`; the rules that span files are in `src/session/sessionCheck.ts`. This is contract version 1.0.0; it makes no promise of reading session folders from the harness it came from.
+
+One thing is not in the folder: the person's editable category list is kept in the browser's local storage, keyed by session. Each judgment carries a snapshot of its category.
+
+## Waiting for the person
+
+A review takes minutes, and hosts differ in how long a tool call may run. Checked on 2026-12-19, from each host's own documentation unless marked:
+
+| Host | Limit |
+| --- | --- |
+| Codex | `tool_timeout_sec` defaults to 60 s. Whether progress notifications extend it is not documented. |
+| Claude Code | No per-request timer for stdio servers (`MCP_TOOL_TIMEOUT` defaults to about 28 hours). A call with no response or progress for 30 minutes is aborted (`CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT`), and one still running after 2 minutes moves to the background (`CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS`). |
+| Claude Desktop | Not documented. User reports describe a cut-off near 60 s, which matches the MCP SDK's default request timeout. |
+| MCP specification 2026-07-28 | A client may reset its timeout on a progress notification but need not. Long-running tasks are an extension, marked experimental in the TypeScript SDK, with host support not established. |
+
+So `get_feedback` takes `wait_seconds`, default 25 and at most 50. If the person sends the round in that time it returns the judgments. Otherwise it returns `status: "pending"`, which is a normal answer: the agent calls again, or stops and waits for the person to say they have sent it. While waiting it sends a progress notification every 10 seconds when the client asked for progress. These values hold on all three hosts without anyone changing a setting. The decision is ADR-0004; revisit it if Codex's default changes or task support becomes common.
+
+## Development
+
+```sh
+pnpm install
+pnpm verify     # Biome, TypeScript, unit tests, build
+pnpm e2e        # builds, then a scripted agent and a real browser take a session through two rounds over MCP
+pnpm dev        # the review page on Vite against a temporary copy of the demo session: open /?demo
+```
+
+`pnpm e2e` needs Playwright's Chromium once: `pnpm exec playwright install chromium`.
+
+```
+src/session/   records and schemas, round lifecycle, cross-file checks, reading and writing the folder
+src/server/    HTTP on 127.0.0.1: the built page, session endpoints, change events
+src/mcp/       the seven tools and the guidance text, a thin adapter over src/session
+src/bin.ts     the one process: MCP over stdio plus the HTTP server
+app/           the React review page (Vite), with its ui/ components and tokens
+fixtures/      a two-round demo session (round 1 judged, round 2 ready)
+e2e/           the two-round journey
+docs/          PRD-0001 and the ADRs; `node scripts/whatwhy.mjs status`
+```
+
+`src/session` imports from neither `src/server` nor `src/mcp`, so a CLI or another wrapper can be added over it. The published package ships `dist/` with the built page inside.
+
+## Origin and what was left behind
+
+This began as the design-review feature of a larger video and motion-graphics harness, where it was a React app, a local server, CLI commands and a skill. It is a fresh build of that one feature (see PRD-0001). Not carried over: the CLI and the skill, safe-zone checking (it needed the harness's lint package, typography rules and a headless browser), picking a variant into a video brief, inspiration-library references, and the design system's publishing machinery.
+
+Licence: Apache-2.0.

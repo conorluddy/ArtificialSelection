@@ -1,0 +1,33 @@
+@layer sel.components {
+  .glassPanel {
+    border: 1px solid var(--sel-line-panel);
+    border-radius: var(--sel-radius-panel);
+    background: var(--sel-glass-panel);
+    backdrop-filter: blur(var(--sel-blur-large)) saturate(1.3);
+    color: var(--sel-bone);
+
+    &[data-level="bar"] {
+      background: var(--sel-glass-bar);
+    }
+
+    &[data-level="sheet"] {
+      background: var(--sel-glass-sheet);
+    }
+
+    &[data-level="tip"] {
+      background: var(--sel-glass-tip);
+    }
+
+    &[data-elevation="bar"] {
+      box-shadow: var(--sel-shadow-bar);
+    }
+
+    &[data-elevation="card"] {
+      box-shadow: var(--sel-shadow-card);
+    }
+
+    &[data-elevation="panel"] {
+      box-shadow: var(--sel-shadow-panel);
+    }
+  }
+}

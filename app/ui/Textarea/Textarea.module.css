@@ -1,0 +1,61 @@
+@layer sel.components {
+  .textarea {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sel-space-3);
+    min-inline-size: 0;
+  }
+
+  .label {
+    color: var(--sel-text-body);
+    font-size: var(--sel-font-size-body);
+  }
+
+  .frame {
+    position: relative;
+    display: flex;
+  }
+
+  .input {
+    flex: 1;
+    field-sizing: content;
+    min-inline-size: 0;
+    min-block-size: calc(var(--textarea-rows) * 1lh + 31px);
+    padding: 9px 9px 22px;
+    border: 1px solid var(--sel-line);
+    border-radius: var(--sel-radius-control);
+    background: var(--sel-fill-field);
+    color: var(--sel-bone);
+    font-family: var(--font-sel-sans);
+    font-size: var(--sel-font-size-mobile-value);
+    line-height: var(--sel-line-height-prose);
+    resize: vertical;
+
+    &:focus-visible {
+      border-color: var(--sel-line-focus);
+      outline: none;
+    }
+  }
+
+  .counter {
+    position: absolute;
+    inset-inline-end: var(--sel-space-4);
+    inset-block-end: var(--sel-space-3);
+    color: var(--sel-text-quiet);
+    font-family: var(--font-sel-mono);
+    font-size: var(--sel-font-size-micro);
+    letter-spacing: var(--sel-tracking-tag);
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+
+    &[data-full] {
+      color: var(--sel-bone);
+    }
+  }
+
+  .hint {
+    color: var(--sel-text-tertiary);
+    font-size: var(--sel-font-size-hint);
+    line-height: var(--sel-line-height-hint);
+  }
+}

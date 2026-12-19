@@ -1,0 +1,484 @@
+/* Inspect and mark (canvas 03) and the region popover (canvas 04). */
+
+.status {
+  padding: 24px;
+  color: var(--sel-text-secondary);
+}
+
+/* === TOP BAR === */
+
+.sheetLink {
+  font-family: var(--font-sel-mono);
+  font-size: var(--sel-font-size-label);
+  letter-spacing: var(--sel-tracking-label);
+  color: var(--sel-text-secondary);
+}
+
+.counter {
+  font-family: var(--font-sel-mono);
+  font-size: var(--sel-font-size-label);
+  letter-spacing: var(--sel-tracking-ui);
+  color: var(--sel-text-tertiary);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.zoomReadout {
+  width: 34px;
+  font-family: var(--font-sel-mono);
+  font-size: var(--sel-font-size-ui);
+  letter-spacing: var(--sel-tracking-coordinate);
+  color: var(--sel-text-secondary);
+}
+
+/* === STAGE AND CANVAS === */
+
+.stage {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  height: calc(100vh - 76px);
+  min-height: 480px;
+}
+
+.canvasArea {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+
+.viewport {
+  flex: 1;
+  display: flex;
+  overflow: auto;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.viewport[data-marking] {
+  cursor: crosshair;
+}
+
+.backing {
+  margin: auto;
+  padding: 28px;
+  background: var(--sel-artboard-backing);
+}
+
+.artboard {
+  position: relative;
+  background: var(--sel-placeholder);
+}
+
+.artworkMissing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  font-family: var(--font-sel-mono);
+  font-size: var(--sel-font-size-label);
+  letter-spacing: var(--sel-tracking-label);
+  color: var(--sel-ink-3);
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+}
+
+.tip {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--sel-glass-tip);
+  border: 1px solid var(--sel-line-panel);
+  border-radius: 3px;
+  font-size: var(--sel-font-size-hint);
+  color: var(--sel-text-secondary);
+}
+
+.legendDock {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  width: 420px;
+  max-width: calc(100% - 24px);
+}
+
+.legend {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--sel-glass-tip);
+  backdrop-filter: blur(var(--sel-blur-large)) saturate(1.3);
+  border: 1px solid var(--sel-line-panel);
+  border-radius: 3px;
+  font-size: var(--sel-font-size-hint);
+  text-align: left;
+}
+
+.legend th,
+.legend td {
+  padding: 5px 10px;
+  font-weight: 400;
+}
+
+.legend thead th {
+  font-family: var(--font-sel-mono);
+  font-size: var(--sel-font-size-label);
+  letter-spacing: var(--sel-tracking-label);
+  color: var(--sel-text-tertiary);
+  border-bottom: 1px solid var(--sel-line-divider);
+}
+
+.legend tbody th {
+  color: var(--sel-text-primary);
+  white-space: nowrap;
+}
+
+/* === REGION LIST === */
+
+.regionList {
+  width: 312px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--sel-glass-panel);
+  border: 1px solid var(--sel-line-panel);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.listHeader {
+  display: flex;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--sel-line-divider);
+  font-family: var(--font-sel-mono);
+  font-size: var(--sel-font-size-label);
+  letter-spacing: var(--sel-tracking-heading);
+}
+
+.listTitle {
+  margin: 0;
+  font: inherit;
+  color: var(--sel-text-strong);
+}
+
+.listItems {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.listEmpty {
+  padding: 12px 14px;
+  color: var(--sel-text-secondary);
+}
+
+.listItem {
+  display: flex;
+  gap: 12px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--sel-line-divider);
+}
+
+.listItem[data-selected="true"] {
+  background: var(--sel-fill-field);
+}
+
+.listBody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.listLine,
+.summaryLine {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.listLine {
+  font-family: var(--font-sel-mono);
+  font-size: var(--sel-font-size-label);
+  letter-spacing: var(--sel-tracking-ui);
+}
+
+.regionButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  color: var(--sel-text-primary);
+  cursor: pointer;
+  text-align: left;
+}
+
+.regionButton:hover {
+  color: var(--sel-text-secondary);
+}
+
+.summaryNote {
+  margin: 0;
+  color: var(--sel-text-secondary);
+}
+
+.listFooter {
+  padding: 0 12px;
+}
+
+.undoRow {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--sel-line-strong);
+  border-radius: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.crop {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: var(--sel-artboard-backing);
+}
+
+/* === SHARED TEXT === */
+
+.quiet {
+  font-family: var(--font-sel-mono);
+  font-size: var(--sel-font-size-label);
+  letter-spacing: var(--sel-tracking-ui);
+  color: var(--sel-text-tertiary);
+}
+
+.secondary {
+  margin: 0;
+  color: var(--sel-text-secondary);
+}
+
+.error {
+  margin: 8px 0;
+  color: var(--sel-text-primary);
+}
+
+.textAction {
+  align-self: flex-start;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  font-family: var(--font-sel-mono);
+  font-size: var(--sel-font-size-label);
+  letter-spacing: var(--sel-tracking-label);
+  color: var(--sel-text-tertiary);
+  cursor: pointer;
+}
+
+.textAction:hover {
+  color: var(--sel-text-primary);
+}
+
+/* === POPOVER === */
+
+.popover {
+  position: absolute;
+  left: var(--popover-x);
+  top: var(--popover-y);
+  z-index: 2;
+  width: 372px;
+  max-height: calc(100% - 24px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  background: var(--sel-glass-sheet);
+  backdrop-filter: blur(var(--sel-blur-large)) saturate(1.3);
+  border: 1px solid var(--sel-line-strong);
+  border-radius: 3px;
+  box-shadow: var(--sel-shadow-panel);
+}
+
+.popoverHeader {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--sel-line-divider);
+}
+
+.popoverTitle {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.popoverHeading {
+  margin: 0;
+  font-family: var(--font-sel-mono);
+  font-size: var(--sel-font-size-label);
+  font-weight: 400;
+  letter-spacing: var(--sel-tracking-label);
+  color: var(--sel-text-primary);
+}
+
+.popoverRows {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.lockNote {
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 12px;
+  color: var(--sel-text-secondary, inherit);
+  border-bottom: 1px solid var(--sel-line-divider);
+}
+
+.lockNoteFloating {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  background: var(--sel-glass-tip);
+  border: 1px solid var(--sel-line-divider);
+}
+
+.popoverRow {
+  display: flex;
+  flex-direction: column;
+  border-bottom: 1px solid var(--sel-line-divider);
+}
+
+.rowActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.noteEditor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.popoverRow > .textAction,
+.popoverRow > .rowActions,
+.popoverRow > .noteEditor {
+  margin: -4px 14px 6px;
+}
+
+.allCategories {
+  padding: 8px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--sel-line-divider);
+  background: none;
+  text-align: left;
+  font-family: var(--font-sel-mono);
+  font-size: var(--sel-font-size-label);
+  letter-spacing: var(--sel-tracking-label);
+  color: var(--sel-text-tertiary);
+  cursor: pointer;
+}
+
+.separateNote {
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-bottom: 1px solid var(--sel-line-divider);
+}
+
+.sectionLabel {
+  margin: 0;
+  font-family: var(--font-sel-mono);
+  font-size: var(--sel-font-size-label);
+  font-weight: 400;
+  letter-spacing: var(--sel-tracking-heading);
+  color: var(--sel-text-strong);
+}
+
+.chips {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.popoverError {
+  padding: 8px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid var(--sel-line-divider);
+  color: var(--sel-text-primary);
+}
+
+.popoverFooter {
+  padding: 10px 8px 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.footerHint {
+  flex: 1;
+  font-size: var(--sel-font-size-hint);
+  color: var(--sel-text-tertiary);
+}
+
+/* A phone: the list stacks under the canvas and the popover docks as a bottom sheet. */
+@media (max-width: 720px) {
+  .stage {
+    flex-direction: column;
+    height: auto;
+  }
+
+  .canvasArea {
+    min-height: 60vh;
+  }
+
+  .regionList {
+    width: auto;
+  }
+
+  .popover {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: 0;
+    width: auto;
+    max-height: 70vh;
+    border-radius: 3px 3px 0 0;
+  }
+
+  .legendDock {
+    display: none;
+  }
+}

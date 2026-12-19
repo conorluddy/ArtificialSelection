@@ -1,5 +1,14 @@
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  type Dirent,
+  existsSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { basename, dirname, join } from "node:path";
 
 // Small file helpers shared by everything that reads or writes a session folder.
@@ -22,45 +31,52 @@ export function writeJson(path: string, value: unknown): void {
   renameSync(temporaryPath, path);
 }
 
-/** Puts a file back as it was before a refused write: the earlier document, or nothing. */
-export function restoreJson(path: string, previous: unknown): void {
-  if (previous === undefined) {
-    rmSync(path, { force: true });
-  } else {
-    writeJson(path, previous);
-  }
+/**
+ * Remembers a file exactly as it is, bytes and all, and returns how to put it back after a refused write. A file
+ * that was absent is removed again; one that was damaged comes back damaged, not deleted.
+ */
+export function snapshotFile(path: string): () => void {
+  const bytes = existsSync(path) && statSync(path).isFile() ? readFileSync(path) : undefined;
+  return () => (bytes === undefined ? rmSync(path, { force: true }) : writeFileSync(path, bytes));
 }
 
 export function sha256OfFile(path: string): string {
   return createHash("sha256").update(readFileSync(path)).digest("hex");
 }
 
-/** Sub-folder names, sorted; dot folders are skipped. */
+/** Sub-folder names, sorted; dot folders are skipped. Empty when the path is missing or is not a folder. */
 export function listDirectories(directory: string): string[] {
-  if (!existsSync(directory)) {
-    return [];
-  }
-  return readdirSync(directory, { withFileTypes: true })
+  return readEntries(directory)
     .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
     .map((entry) => entry.name)
     .sort();
 }
 
-/** File names directly inside a folder, sorted; dot files are skipped. */
+/**
+ * File names directly inside a folder, sorted; dot files are skipped. Links are not followed, so a link that
+ * points nowhere is left out rather than failing the read.
+ */
 export function listFiles(directory: string): string[] {
-  if (!existsSync(directory)) {
-    return [];
-  }
-  return readdirSync(directory)
-    .filter((name) => !name.startsWith(".") && statSync(join(directory, name)).isFile())
+  return readEntries(directory)
+    .filter((entry) => entry.isFile() && !entry.name.startsWith("."))
+    .map((entry) => entry.name)
     .sort();
 }
 
 /** Every file under a folder, as absolute paths. */
 export function listFilesRecursively(directory: string): string[] {
-  return readdirSync(directory, { withFileTypes: true, recursive: true })
+  return readEntries(directory, true)
     .filter((entry) => entry.isFile())
     .map((entry) => join(entry.parentPath, entry.name));
+}
+
+/** A folder's entries, or none when it is missing, is a file, or cannot be read. */
+function readEntries(directory: string, recursive = false): Dirent[] {
+  try {
+    return readdirSync(directory, { withFileTypes: true, recursive });
+  } catch {
+    return [];
+  }
 }
 
 export function removeDirectoryIfEmpty(directory: string): void {

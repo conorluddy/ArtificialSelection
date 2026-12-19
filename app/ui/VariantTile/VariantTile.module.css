@@ -1,0 +1,90 @@
+@layer sel.components {
+  .variantTile {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .frame {
+    display: block;
+    inline-size: 100%;
+    padding: var(--sel-tile-padding);
+    border: 1px solid transparent;
+    background: var(--sel-artboard-backing);
+    font: inherit;
+    text-align: inherit;
+
+    &:is(button) {
+      cursor: pointer;
+    }
+
+    .variantTile[data-selected] & {
+      border-color: var(--sel-bone);
+    }
+  }
+
+  .art {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--sel-space-4);
+    aspect-ratio: var(--variant-aspect-ratio);
+    font-family: var(--font-sel-mono);
+    font-size: var(--sel-font-size-label);
+    letter-spacing: var(--sel-tracking-label);
+    text-transform: uppercase;
+  }
+
+  .done {
+    background: var(--sel-placeholder);
+    color: var(--sel-ink-3);
+    font-size: var(--sel-font-size-hint);
+    letter-spacing: var(--sel-tracking-coordinate);
+  }
+
+  .image {
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: contain;
+  }
+
+  .pending {
+    border: 1px dashed var(--sel-line-hover);
+    color: var(--sel-text-tertiary);
+  }
+
+  .failed {
+    background: repeating-linear-gradient(-45deg, var(--sel-hatch-ink) 0 2px, var(--sel-hatch-light) 2px 9px);
+  }
+
+  .faultChip {
+    padding: 3px 6px;
+    background: var(--sel-outline-dark);
+    color: var(--sel-outline-light);
+  }
+
+  .retry {
+    padding: var(--sel-space-2) var(--sel-space-4);
+    border: 0;
+    border-radius: var(--sel-radius-control);
+    background: var(--sel-outline-light);
+    color: var(--sel-outline-dark);
+    font: inherit;
+    letter-spacing: inherit;
+    cursor: pointer;
+  }
+
+  .footer {
+    display: flex;
+    justify-content: space-between;
+    color: var(--sel-text-tertiary);
+    font-family: var(--font-sel-mono);
+    font-size: var(--sel-font-size-label);
+    letter-spacing: var(--sel-tracking-coordinate);
+  }
+
+  .marks {
+    color: var(--sel-text-primary);
+  }
+}

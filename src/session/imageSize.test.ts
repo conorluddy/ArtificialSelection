@@ -65,6 +65,18 @@ describe("reading an image's size", () => {
     });
   });
 
+  test("a JPEG with fill bytes before a marker and a marker that carries no length", () => {
+    const padded = Buffer.concat([
+      Buffer.from([0xff, 0xd8, 0xff, 0xff, 0xff, 0xe0, 0x00, 0x04, 0x00, 0x00, 0xff, 0xd0]),
+      jpegHeader(800, 600).subarray(2),
+    ]);
+    expect(readImageSize(fileOf("padded.jpg", padded))).toEqual({
+      format: "jpeg",
+      widthPx: 800,
+      heightPx: 600,
+    });
+  });
+
   test("a WebP with an extended header", () => {
     expect(readImageSize(fileOf("a.webp", webpExtended(1200, 630)))).toEqual({
       format: "webp",

@@ -1,0 +1,32 @@
+.panel {
+  max-width: 720px;
+  margin: 24px auto;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.brief {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 20px;
+  margin: 0;
+}
+
+.brief dt {
+  font-family: var(--font-sel-mono);
+  font-size: var(--sel-font-size-label);
+  letter-spacing: var(--sel-tracking-label);
+  color: var(--sel-text-secondary);
+}
+
+.brief dd {
+  margin: 0;
+  color: var(--sel-text-primary);
+}
+
+.copy {
+  margin: 0;
+  padding-left: 1.2em;
+}

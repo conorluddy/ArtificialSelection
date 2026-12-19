@@ -1,0 +1,39 @@
+@layer sel.components {
+  .signalMark {
+    --signal-color: var(--sel-signal);
+
+    display: inline-block;
+    flex-shrink: 0;
+    inline-size: var(--signal-size);
+    block-size: var(--signal-size);
+    background: var(--signal-color);
+
+    &[data-tone="quiet"] {
+      --signal-color: var(--sel-text-tertiary);
+    }
+
+    &[data-tone="amber"] {
+      --signal-color: var(--sel-signal-amber);
+    }
+
+    &[data-tone="phosphor"] {
+      --signal-color: var(--sel-signal-phosphor);
+    }
+
+    &[data-shape="diamond"],
+    &[data-shape="diamond-outline"] {
+      border: 1px solid var(--signal-color);
+      rotate: 45deg;
+    }
+
+    &[data-shape="diamond-outline"] {
+      border-color: var(--sel-bone);
+
+      &[data-tone="quiet"] {
+        border-color: var(--signal-color);
+      }
+
+      background: transparent;
+    }
+  }
+}

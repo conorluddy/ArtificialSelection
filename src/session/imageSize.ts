@@ -79,6 +79,15 @@ function jpegSize(bytes: Buffer): ImageSize | undefined {
   let offset = 2;
   while (offset + 9 < bytes.length && bytes[offset] === 0xff) {
     const marker = bytes[offset + 1] ?? 0;
+    // 0xFF may be repeated as padding before a marker, and restart or start markers carry no length.
+    if (marker === 0xff) {
+      offset += 1;
+      continue;
+    }
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) {
+      offset += 2;
+      continue;
+    }
     // Start-of-frame markers carry the size; C4, C8 and CC share the range but are tables, not frames.
     const isFrame = marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc;
     if (isFrame) {

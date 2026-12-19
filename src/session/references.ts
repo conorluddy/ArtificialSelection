@@ -9,7 +9,7 @@ import {
   referenceManifestSchema,
 } from "./records.js";
 import { fail, failWithIssues, ok, type Result } from "./result.js";
-import { readJson, restoreJson, sha256OfFile, writeJson } from "./sessionFiles.js";
+import { readJson, sha256OfFile, snapshotFile, writeJson } from "./sessionFiles.js";
 import { type StudioContext, sessionDirectoryFor } from "./sessionOperations.js";
 
 // Copies one reference file into <session>/references/ and records it in references.json. The note is the
@@ -20,8 +20,9 @@ import { type StudioContext, sessionDirectoryFor } from "./sessionOperations.js"
 export interface ReferenceRequest {
   /** Path to the file the person gave. */
   file: string;
-  role: ReferenceRole;
-  /** The person's words, stored verbatim. */
+  /** Defaults to guide for a new reference; left as it is for one already recorded. */
+  role?: ReferenceRole | undefined;
+  /** The person's words, stored verbatim. Left out, an existing note is kept. */
   note?: string | undefined;
 }
 
@@ -80,11 +81,12 @@ export function addReference(
   const name = basename(sourcePath);
   const id = uniqueId(slug(basename(name, extname(name))), manifest.references);
   const referencesDirectory = join(directory, SESSION_PATHS.references);
-  const fileName = uniqueFileName(referencesDirectory, name, id);
+  // Named after the ID, so the file name is always one the review page can serve.
+  const fileName = `${id}${extname(name).replace(/[^A-Za-z0-9.]/g, "")}`;
   const entry: ReferenceEntry = {
     id,
     file: fileName,
-    role: request.role,
+    role: request.role ?? "guide",
     sha256,
     provenance: { kind: "file", source_path: sourcePath },
     note: request.note ?? null,
@@ -92,12 +94,13 @@ export function addReference(
   };
   const destination = join(referencesDirectory, fileName);
   mkdirSync(referencesDirectory, { recursive: true });
+  const restoreManifest = snapshotFile(manifestPath);
   copyFileSync(sourcePath, destination);
   writeJson(manifestPath, { ...manifest, references: [...manifest.references, entry] });
   const issues = validateSession(directory);
   if (issues.length > 0) {
     rmSync(destination, { force: true });
-    restoreJson(manifestPath, previous);
+    restoreManifest();
     return failWithIssues(
       "STUDIO_SCHEMA_INVALID",
       "The reference made the session invalid, so it was not added",
@@ -117,7 +120,11 @@ function updateExisting(
   existing: ReferenceEntry,
   request: ReferenceRequest,
 ): Result<AddedReference> {
-  const updated: ReferenceEntry = { ...existing, role: request.role, note: request.note ?? existing.note };
+  const updated: ReferenceEntry = {
+    ...existing,
+    role: request.role ?? existing.role,
+    note: request.note ?? existing.note,
+  };
   const isChanged = updated.role !== existing.role || updated.note !== existing.note;
   if (isChanged) {
     const references = manifest.references.map((entry) => (entry.id === existing.id ? updated : entry));
@@ -137,14 +144,10 @@ function uniqueId(base: string, entries: ReferenceEntry[]): string {
   }
 }
 
-function uniqueFileName(directory: string, preferred: string, id: string): string {
-  const safe = preferred.replace(/^[./]+/, "") || `${id}.bin`;
-  return existsSync(join(directory, safe)) ? `${id}${extname(safe)}` : safe;
-}
-
 function slug(value: string): string {
   return value
     .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")

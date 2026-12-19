@@ -1,0 +1,24 @@
+@layer sel.components {
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 5px;
+    border: 1px solid var(--sel-bone);
+    color: var(--sel-bone);
+    font-family: var(--font-sel-mono);
+    font-size: var(--sel-font-size-tag);
+    letter-spacing: var(--sel-tracking-tag);
+    text-transform: uppercase;
+    white-space: nowrap;
+
+    &[data-variant="muted"] {
+      border-color: var(--sel-line-hover);
+      color: var(--sel-text-tertiary);
+    }
+
+    &[data-variant="solid"] {
+      background: var(--sel-bone);
+      color: var(--sel-text-on-bone);
+    }
+  }
+}

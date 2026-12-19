@@ -19,3 +19,6 @@ app/ui/tokens.css
 
 # Agent worktrees
 .claude/worktrees/
+
+# Screenshots from browser checks.
+.playwright-mcp/

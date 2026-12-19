@@ -17,7 +17,14 @@ import {
 } from "./records.js";
 import { fail, failWithIssues, ok, type Result } from "./result.js";
 import { emptyJudgments, markRoundReady, startRound } from "./roundStatus.js";
-import { listDirectories, listFiles, readJson, removeDirectoryIfEmpty, writeJson } from "./sessionFiles.js";
+import {
+  listDirectories,
+  listFiles,
+  readJson,
+  removeDirectoryIfEmpty,
+  snapshotFile,
+  writeJson,
+} from "./sessionFiles.js";
 
 // The agent's side of a session: create it, open a round, mark it ready. The agent renders images itself; these
 // only move the folder through its states. Every write validates the session afterwards and puts the files back
@@ -61,6 +68,9 @@ export interface SessionState {
   brief: SessionBrief;
   rounds: RoundRecord[];
 }
+
+/** Round folders are two digits. */
+const MAX_ROUNDS = 99;
 
 // === PUBLIC API ===
 
@@ -157,6 +167,12 @@ export function startNextRound(context: StudioContext, session: string): Result<
     return fail("STUDIO_ROUND_OPEN", `Round ${latest.number} is ${latest.status}, not judged. ${next}`);
   }
   const number = (latest?.number ?? 0) + 1;
+  if (number > MAX_ROUNDS) {
+    return fail(
+      "STUDIO_ROUND_LIMIT",
+      `Session ${session} has reached ${MAX_ROUNDS} rounds, the most a session holds. Open a new session to continue, with the chosen variant as a reference.`,
+    );
+  }
   const roundDirectory = roundDirectoryFor(directory, number);
   const variantsDirectory = join(roundDirectory, SESSION_PATHS.variants);
   mkdirSync(variantsDirectory, { recursive: true });
@@ -196,12 +212,14 @@ export function readyRound(context: StudioContext, session: string, summary: str
   }
   const roundPath = join(roundDirectory, SESSION_PATHS.roundFile);
   const judgmentsPath = join(roundDirectory, SESSION_PATHS.judgmentsFile);
+  const restoreRound = snapshotFile(roundPath);
+  const restoreJudgments = snapshotFile(judgmentsPath);
   writeJson(roundPath, ready.value);
   writeJson(judgmentsPath, emptyJudgments(latest.number));
   const issues = validateSession(found.value.directory);
   if (issues.length > 0) {
-    writeJson(roundPath, latest);
-    rmSync(judgmentsPath, { force: true });
+    restoreRound();
+    restoreJudgments();
     return failWithIssues("STUDIO_ROUND_INVALID", `Round ${latest.number} is not ready`, issues);
   }
   return ok({ session, round: latest.number, status: "ready", variant_count: variantCount });

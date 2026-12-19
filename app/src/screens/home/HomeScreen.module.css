@@ -1,0 +1,97 @@
+.layout {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 8vh;
+}
+
+.panel {
+  width: min(560px, 100%);
+  display: flex;
+  flex-direction: column;
+}
+
+.header {
+  padding: 24px 24px 20px;
+  border-bottom: 1px solid var(--sel-line-divider);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--sel-font-size-title);
+  font-weight: 300;
+  letter-spacing: -0.01em;
+  color: var(--sel-text-primary);
+}
+
+.subtitle {
+  margin: 2px 0 0;
+  font-size: var(--sel-font-size-hint);
+  color: var(--sel-text-tertiary);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 24px 24px;
+}
+
+.section + .section {
+  padding-top: 0;
+}
+
+.body {
+  margin: 0;
+  color: var(--sel-text-secondary, var(--sel-text-primary));
+}
+
+.body code {
+  font-family: var(--font-sel-mono);
+  font-size: var(--sel-font-size-hint);
+}
+
+.error {
+  margin: 0;
+  color: var(--sel-text-primary);
+  font-size: var(--sel-font-size-hint);
+}
+
+.label {
+  margin: 0;
+  font-family: var(--font-sel-mono);
+  font-size: var(--sel-font-size-label);
+  font-weight: 400;
+  letter-spacing: var(--sel-tracking-label);
+  color: var(--sel-text-tertiary);
+}
+
+.sessionList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.sessionLink {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--sel-line-divider);
+  color: var(--sel-text-primary);
+  text-decoration: none;
+}
+
+.sessionLink:hover .sessionTitle {
+  text-decoration: underline;
+}
+
+.sessionMeta {
+  font-family: var(--font-sel-mono);
+  font-size: var(--sel-font-size-label);
+  letter-spacing: var(--sel-tracking-label);
+  color: var(--sel-text-tertiary);
+}

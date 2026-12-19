@@ -1,0 +1,127 @@
+import type { JudgmentsRecord } from "@session/records";
+import {
+  emptyJudgments,
+  ensureJudgmentsEditable,
+  lockJudgments,
+  markRoundJudged,
+} from "@session/roundStatus";
+import { fail, succeed } from "../domain/result";
+import type { RoundDocument, SessionClient, SessionDocument } from "./sessionClient";
+
+// An in-memory studio server for tests: the same answers and refusals as the real server, without HTTP.
+
+// === TYPES ===
+
+export interface MemorySession {
+  session: Omit<SessionDocument, "rounds">;
+  rounds: RoundDocument[];
+}
+
+export interface MemorySessionClient extends SessionClient {
+  /** The documents as the "server" holds them; tests edit them, then call `emitChange`. */
+  sessions: Map<string, MemorySession>;
+  emitChange(sessionId: string): void;
+  /** Every PUT, for assertions. */
+  putLog: { sessionId: string; directory: string; judgments: JudgmentsRecord }[];
+  /** When set, writes fail with this message. */
+  failWritesWith: string | null;
+}
+
+// === PUBLIC API ===
+
+export function createMemorySessionClient(initial: readonly MemorySession[]): MemorySessionClient {
+  const sessions = new Map(initial.map((entry) => [entry.session.session, structuredClone(entry)]));
+  const listeners = new Map<string, Set<() => void>>();
+  const roundOf = (sessionId: string, directory: string) =>
+    sessions.get(sessionId)?.rounds.find((round) => round.round.number === Number(directory));
+
+  const client: MemorySessionClient = {
+    sessions,
+    putLog: [],
+    failWritesWith: null,
+    emitChange(sessionId) {
+      for (const listener of listeners.get(sessionId) ?? []) {
+        listener();
+      }
+    },
+    async listSessions() {
+      const summaries = [...sessions.values()].flatMap(({ session, rounds }) => {
+        const { brief } = session;
+        if (!brief) {
+          return [];
+        }
+        const latest = rounds.at(-1)?.round ?? null;
+        const timestamps = [
+          brief.created_at,
+          ...rounds.flatMap(({ round }) =>
+            Object.entries(round).flatMap(([key, value]) =>
+              key.endsWith("_at") && typeof value === "string" ? [value] : [],
+            ),
+          ),
+        ];
+        return {
+          session: session.session,
+          title: brief.title,
+          rounds: rounds.length,
+          latest_round: latest ? String(latest.number).padStart(2, "0") : null,
+          latest_round_status: latest?.status ?? null,
+          updated_at: timestamps.sort().at(-1) ?? brief.created_at,
+        };
+      });
+      return succeed(summaries.sort((first, second) => second.updated_at.localeCompare(first.updated_at)));
+    },
+    async fetchSession(sessionId) {
+      const found = sessions.get(sessionId);
+      if (!found) {
+        return fail("not-found", `No session ${sessionId}.`);
+      }
+      return succeed(structuredClone({ ...found.session, rounds: found.rounds.map((round) => round.round) }));
+    },
+    async fetchRound(sessionId, directory) {
+      const round = roundOf(sessionId, directory);
+      return round ? succeed(structuredClone(round)) : fail("not-found", `No round ${directory}.`);
+    },
+    async putJudgments(sessionId, directory, judgments) {
+      const round = roundOf(sessionId, directory);
+      if (!round) {
+        return fail("not-found", `No round ${directory}.`);
+      }
+      if (client.failWritesWith) {
+        return fail("server-failed", client.failWritesWith, true);
+      }
+      const editable = ensureJudgmentsEditable(round.round);
+      if (!editable.ok) {
+        return fail("locked", editable.error.message);
+      }
+      client.putLog.push({ sessionId, directory, judgments: structuredClone(judgments) });
+      round.judgments = structuredClone(judgments);
+      return succeed(judgments);
+    },
+    async judgeRound(sessionId, directory, personNote) {
+      const round = roundOf(sessionId, directory);
+      if (!round) {
+        return fail("not-found", `No round ${directory}.`);
+      }
+      if (client.failWritesWith) {
+        return fail("server-failed", client.failWritesWith, true);
+      }
+      const judged = markRoundJudged(round.round, { personNote, at: "2026-12-02T00:00:00.000Z" });
+      if (!judged.ok) {
+        return fail("locked", judged.error.message);
+      }
+      round.round = judged.value;
+      round.judgments = lockJudgments(round.judgments ?? emptyJudgments(round.round.number));
+      return succeed(structuredClone(round));
+    },
+    variantImageUrl: (sessionId, directory, image) =>
+      `/__selection/sessions/${sessionId}/rounds/${directory}/${image}`,
+    referenceImageUrl: (sessionId, file) => `/__selection/sessions/${sessionId}/references/${file}`,
+    subscribe(sessionId, onChange) {
+      const set = listeners.get(sessionId) ?? new Set();
+      set.add(onChange);
+      listeners.set(sessionId, set);
+      return () => set.delete(onChange);
+    },
+  };
+  return client;
+}

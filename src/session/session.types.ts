@@ -50,6 +50,7 @@ export interface SessionIssue {
 
 export type SessionIssueCode =
   | "STUDIO_SCHEMA_INVALID"
+  | "STUDIO_SESSION_UNREADABLE"
   | "STUDIO_SESSION_ID"
   | "STUDIO_BRIEF_MISSING"
   | "STUDIO_REFERENCE_MISSING"

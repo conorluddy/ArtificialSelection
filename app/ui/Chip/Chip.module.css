@@ -1,0 +1,25 @@
+@layer sel.components {
+  .chip {
+    flex-shrink: 0;
+    padding: var(--sel-space-5) var(--sel-space-6);
+    border: 1px solid var(--sel-line-strong);
+    border-radius: var(--sel-radius-panel);
+    background: transparent;
+    color: var(--sel-text-strong);
+    font-family: var(--font-sel-mono);
+    font-size: var(--sel-font-size-ui);
+    letter-spacing: var(--sel-tracking-tag);
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:hover {
+      border-color: var(--sel-line-hover);
+    }
+
+    &[aria-pressed="true"] {
+      border-color: var(--sel-bone);
+      background: var(--sel-fill-selected);
+      color: var(--sel-bone);
+    }
+  }
+}

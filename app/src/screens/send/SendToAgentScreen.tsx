@@ -1,0 +1,159 @@
+import { Button, GlassPanel, StatusMessage, Textarea } from "@ui";
+import { type ReactNode, useState } from "react";
+import { asId, type RoundId, type WorkspaceId } from "../../domain/ids";
+import { fail, succeed } from "../../domain/result";
+import type { Round } from "../../domain/studio.types";
+import { RouteLink } from "../../routing/RouteLink";
+import { useStudioMutation } from "../../services/useStudioMutation";
+import { useStudioQuery } from "../../services/useStudioQuery";
+import { ScreenFrame } from "../../shell/ScreenFrame";
+import type { ScreenProps } from "../screen.types";
+import styles from "./SendToAgentScreen.module.css";
+
+// === PUBLIC API ===
+
+/**
+ * Hands a ready round back to the agent: every mark and judgment on it, plus an optional note on the
+ * whole round. Sending locks the round; the agent reads it with its feedback tool and renders the next one.
+ */
+export function SendToAgentScreen({ route, navigate }: ScreenProps<"send">) {
+  const workspaceId = asId<WorkspaceId>(route.workspaceId);
+  const roundId = asId<RoundId>(route.roundId);
+  const data = useStudioQuery(
+    async (repository) => {
+      const rounds = await repository.listRounds(workspaceId);
+      if (!rounds.ok) {
+        return rounds;
+      }
+      const round = rounds.value.find((candidate) => candidate.id === roundId);
+      if (!round) {
+        return fail("not-found", `Round ${roundId} is not in this session.`);
+      }
+      const regions = await repository.listRegions({ workspaceId });
+      const judgments = await repository.listJudgments({ workspaceId });
+      if (!regions.ok) {
+        return regions;
+      }
+      if (!judgments.ok) {
+        return judgments;
+      }
+      const regionIds = new Set(
+        regions.value.filter((region) => region.roundId === roundId).map((region) => region.id),
+      );
+      return succeed({
+        round,
+        nextRound: rounds.value.find((candidate) => candidate.number === round.number + 1) ?? null,
+        regionCount: regionIds.size,
+        judgmentCount: judgments.value.filter((judgment) => regionIds.has(judgment.regionId)).length,
+      });
+    },
+    [workspaceId, roundId],
+  );
+  const sheetRoute = { name: "sheet", workspaceId: route.workspaceId, roundId: route.roundId } as const;
+  const frame = (children: ReactNode, round?: Round) => (
+    <ScreenFrame
+      title={round ? `Send R${round.number} to the agent` : "Send to agent"}
+      navigate={navigate}
+      titleAdornment={
+        <RouteLink to={sheetRoute} navigate={navigate} className={styles.backLink}>
+          ← SHEET
+        </RouteLink>
+      }
+    >
+      <GlassPanel className={styles.panel}>{children}</GlassPanel>
+    </ScreenFrame>
+  );
+
+  if (data.status === "loading") {
+    return frame(<p role="status">Loading the round…</p>);
+  }
+  if (data.status === "failed") {
+    return frame(
+      <StatusMessage code="E · COULD NOT LOAD" markShape="diamond-outline" role="alert">
+        {data.error.message}
+      </StatusMessage>,
+    );
+  }
+  const { round, nextRound, regionCount, judgmentCount } = data.value;
+  if (round.status === "judged") {
+    return frame(
+      <div className={styles.form}>
+        <StatusMessage code="STATUS · SENT" role="status">
+          {nextRound
+            ? `R${round.number} is with the agent, and it has started R${nextRound.number}.`
+            : `R${round.number} is with the agent. Its next round appears here on its own once the agent starts it.`}
+          {round.personNote ? ` Your note: “${round.personNote}”` : ""}
+        </StatusMessage>
+        {nextRound ? (
+          <RouteLink
+            to={{ name: "sheet", workspaceId: route.workspaceId, roundId: nextRound.id }}
+            navigate={navigate}
+          >
+            {`Open R${nextRound.number} →`}
+          </RouteLink>
+        ) : null}
+      </div>,
+      round,
+    );
+  }
+  return frame(<SendForm round={round} regionCount={regionCount} judgmentCount={judgmentCount} />, round);
+}
+
+// === PRIVATE HELPERS ===
+
+function SendForm({
+  round,
+  regionCount,
+  judgmentCount,
+}: {
+  round: Round;
+  regionCount: number;
+  judgmentCount: number;
+}) {
+  const [note, setNote] = useState("");
+  const { state, run } = useStudioMutation();
+
+  if (round.status === "rendering") {
+    return (
+      <StatusMessage code="STATUS · RENDERING" role="status">
+        {`The agent is still rendering R${round.number}. You can send it once every design is in.`}
+      </StatusMessage>
+    );
+  }
+  const send = () =>
+    void run((repository) => repository.judgeRound(round.id, note.trim() === "" ? null : note));
+  return (
+    <form
+      className={styles.form}
+      onSubmit={(event) => {
+        event.preventDefault();
+        send();
+      }}
+    >
+      <p className={styles.counts}>
+        {String(regionCount).padStart(2, "0")} MARKS · {String(judgmentCount).padStart(2, "0")} JUDGMENTS
+      </p>
+      <p>
+        The agent reads every mark and judgment on this round, and your note if you add one. The round then
+        locks; new marks go on the next round.
+      </p>
+      <Textarea
+        label="Note on the whole round (optional)"
+        hint="For example what is closest, or what to try next."
+        value={note}
+        onValueChange={setNote}
+        rows={4}
+      />
+      {state.status === "failed" ? (
+        <StatusMessage code="E · NOT SENT" markShape="diamond-outline" role="alert">
+          {state.error.message}
+        </StatusMessage>
+      ) : null}
+      <div className={styles.actions}>
+        <Button type="submit" glyph="→" disabled={state.status === "saving"}>
+          {state.status === "saving" ? "Sending…" : "Send to agent"}
+        </Button>
+      </div>
+    </form>
+  );
+}

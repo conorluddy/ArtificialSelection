@@ -1,0 +1,72 @@
+@layer sel.components {
+  .judgmentRow {
+    container-type: inline-size;
+    border-block-end: 1px solid var(--sel-line-divider);
+
+    &[data-active] {
+      background: var(--sel-fill-active);
+    }
+  }
+
+  .line {
+    display: flex;
+    align-items: center;
+    gap: var(--sel-space-5);
+    padding: 9px var(--sel-space-7);
+  }
+
+  .category {
+    flex: none;
+    inline-size: 92px;
+    color: var(--sel-text-body);
+    font-size: var(--sel-font-size-body);
+
+    .judgmentRow[data-rated] & {
+      color: var(--sel-text-primary);
+    }
+  }
+
+  .polarity {
+    flex: 1;
+    text-align: end;
+  }
+
+  .clear {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--sel-text-tertiary);
+    font-family: var(--font-sel-mono);
+    font-size: var(--sel-font-size-label);
+    letter-spacing: var(--sel-tracking-ui);
+    cursor: pointer;
+
+    &:hover {
+      color: var(--sel-bone);
+    }
+  }
+
+  .note {
+    margin: 0;
+    padding: 0 var(--sel-space-7) var(--sel-space-5) 116px;
+    color: var(--sel-text-secondary);
+    font-size: var(--sel-font-size-hint);
+    line-height: var(--sel-line-height-status);
+  }
+
+  /* In a narrow tray the note stops aligning under the stars and the polarity drops its use. */
+  @container (inline-size < 300px) {
+    .category {
+      inline-size: auto;
+      flex: 1;
+    }
+
+    .polarity {
+      flex: none;
+    }
+
+    .note {
+      padding-inline-start: var(--sel-space-7);
+    }
+  }
+}

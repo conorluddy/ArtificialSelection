@@ -1,0 +1,58 @@
+.shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  background: var(--sel-ground);
+  color: var(--sel-text-body);
+  font-family: var(--font-sel-sans);
+  font-size: var(--sel-font-size-body);
+  line-height: 1.45;
+}
+
+.topBar {
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 6px 0 14px;
+  background: var(--sel-glass-bar);
+  border: 1px solid var(--sel-line-panel);
+  border-radius: 3px;
+}
+
+.homeLink {
+  font-family: var(--font-sel-mono);
+  font-size: var(--sel-font-size-label);
+  letter-spacing: var(--sel-tracking-label);
+  color: var(--sel-text-secondary);
+}
+
+.title {
+  margin: 0;
+  font: inherit;
+  color: var(--sel-text-primary);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.saveStatus,
+.saveFailed {
+  font-family: var(--font-sel-mono);
+  font-size: var(--sel-font-size-label);
+  letter-spacing: var(--sel-tracking-label);
+  color: var(--sel-text-secondary);
+}
+
+.saveFailed {
+  color: var(--sel-signal-negative, var(--sel-text-primary));
+}

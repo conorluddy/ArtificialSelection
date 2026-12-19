@@ -1,0 +1,13 @@
+@layer sel.components {
+  .polarityTag {
+    color: var(--sel-text-quiet);
+    font-family: var(--font-sel-mono);
+    font-size: var(--sel-font-size-label);
+    letter-spacing: var(--sel-tracking-ui);
+    white-space: nowrap;
+
+    &[data-rated] {
+      color: var(--sel-text-secondary);
+    }
+  }
+}

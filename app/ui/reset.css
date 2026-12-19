@@ -1,0 +1,67 @@
+/* biome-ignore-all lint/complexity/noImportantStyles: the reduced-motion rule must win over every later layer. */
+/*
+ * Layer order for everything the system paints. A consumer's own unlayered CSS beats both layers, so it can
+ * override a component without !important. Tokens come from tokens.css, which `pnpm build:tokens` generates.
+ */
+@layer sel.reset, sel.components;
+
+@layer sel.reset {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    background: var(--sel-ground);
+    color: var(--sel-text-primary);
+    font-family: var(--font-sel-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a {
+    color: var(--sel-text-body);
+    text-decoration: none;
+
+    &:hover {
+      color: var(--sel-bone-hover);
+      text-decoration: underline;
+    }
+  }
+
+  ::placeholder {
+    color: var(--sel-text-quiet);
+  }
+
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: var(--sel-outline-width) solid var(--sel-line-focus);
+    outline-offset: 2px;
+  }
+
+  :where(input, textarea, select):focus-visible {
+    outline-offset: 0;
+  }
+
+  .sel-visually-hidden {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+    }
+  }
+}

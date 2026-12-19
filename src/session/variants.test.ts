@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
@@ -55,10 +55,17 @@ describe("adding a variant", () => {
         replaced: false,
         variant_count: 1,
         max_variants: 2,
-        variant: { id: "v01", number: 1, image: "variants/first.png", tool: "svg", seed: 7, responds_to: [] },
+        variant: {
+          id: "first",
+          number: 1,
+          image: "variants/first.png",
+          tool: "svg",
+          seed: 7,
+          responds_to: [],
+        },
       },
     });
-    expect(JSON.parse(readFileSync(join(variants, "v01.json"), "utf8"))).toMatchObject({
+    expect(JSON.parse(readFileSync(join(variants, "first.json"), "utf8"))).toMatchObject({
       schema_version: "1.0.0",
       settings: { layout: "split" },
     });
@@ -100,6 +107,60 @@ describe("adding a variant", () => {
       value: { replaced: true, variant_count: 2, variant: { id: "v01", number: 1, tool: "satori" } },
     });
     expect(readdirSync(variants).sort()).toEqual(["v01.json", "v01.png", "v02.json", "v02.png"]);
+  });
+
+  test("an image in the folder names its variant, and adding it again replaces that variant", () => {
+    const { context, render, variants } = setup();
+    render("v03.png", 64, 40, variants);
+    expect(addVariant(context, "poster", { image_path: "v03.png", tool: "svg" })).toMatchObject({
+      ok: true,
+      value: { replaced: false, variant: { id: "v03", number: 1 } },
+    });
+    render("v03.png", 64, 40, variants);
+    expect(addVariant(context, "poster", { image_path: "v03.png", tool: "satori" })).toMatchObject({
+      ok: true,
+      value: { replaced: true, variant_count: 1, variant: { id: "v03", number: 1, tool: "satori" } },
+    });
+  });
+
+  test("two variants cannot show the same file", () => {
+    const { context, render, variants } = setup();
+    render("a.png", 64, 40, variants);
+    addVariant(context, "poster", { image_path: "a.png", tool: "svg" });
+    const second = addVariant(context, "poster", { image_path: "a.png", id: "other", tool: "svg" });
+    expect(second).toMatchObject({ ok: false, error: { code: "STUDIO_VARIANT_IMAGE_SHARED" } });
+    expect(second.ok ? "" : second.error.message).toContain('id "a"');
+  });
+
+  test("replacing a variant removes its old image and nobody else's", () => {
+    const { context, render, variants, session } = setup();
+    addVariant(context, "poster", { image_path: render("a.png"), tool: "svg" });
+    render("keep.png", 64, 40, variants);
+    addVariant(context, "poster", { image_path: "keep.png", tool: "svg" });
+    render("redo.png", 64, 40, variants);
+    expect(addVariant(context, "poster", { image_path: "redo.png", id: "v01", tool: "svg" }).ok).toBe(true);
+    expect(readdirSync(variants).sort()).toEqual(["keep.json", "keep.png", "redo.png", "v01.json"]);
+    expect(validateSession(session)).toEqual([]);
+  });
+
+  test("copying an image in never overwrites a file that is not that variant's own", () => {
+    const { context, render, variants } = setup();
+    const orphan = render("v01.png", 64, 40, variants);
+    const before = readFileSync(orphan);
+    const outside = render("outside.png");
+    expect(addVariant(context, "poster", { image_path: outside, id: "v01", tool: "svg" })).toMatchObject({
+      ok: true,
+      value: { variant: { id: "v01", image: "variants/v01-2.png" } },
+    });
+    expect(readFileSync(orphan).equals(before)).toBe(true);
+  });
+
+  test("a file name the review page could not serve is refused, with the name to use", () => {
+    const { context, render, variants } = setup();
+    render("my poster.png", 64, 40, variants);
+    const result = addVariant(context, "poster", { image_path: "my poster.png", tool: "svg" });
+    expect(result).toMatchObject({ ok: false, error: { code: "STUDIO_VARIANT_IMAGE_NAME" } });
+    expect(result.ok ? "" : result.error.message).toContain("v01.png");
   });
 
   test("an image at the wrong size is refused with both sizes and what to do", () => {
@@ -206,5 +267,30 @@ describe("adding a variant", () => {
       ok: false,
       error: { code: "STUDIO_ROUND_OPEN" },
     });
+  });
+});
+
+describe("what a refused or unusual add leaves behind", () => {
+  test("a damaged record survives a refused replacement", () => {
+    const { context, render, variants } = setup();
+    writeFileSync(join(variants, "v01.json"), "{ damaged");
+    const refused = addVariant(context, "poster", {
+      image_path: render("a.png"),
+      id: "v01",
+      tool: "svg",
+      responds_to: ["j-99"],
+    });
+    expect(refused.ok).toBe(false);
+    expect(readFileSync(join(variants, "v01.json"), "utf8")).toBe("{ damaged");
+  });
+
+  test("a link in the variants folder is copied in as a real file", () => {
+    const { context, render, variants, session } = setup();
+    symlinkSync(render("target.png"), join(variants, "link.png"));
+    expect(addVariant(context, "poster", { image_path: "link.png", tool: "svg" })).toMatchObject({
+      ok: true,
+      value: { variant: { id: "v01", image: "variants/v01.png" } },
+    });
+    expect(validateSession(session)).toEqual([]);
   });
 });

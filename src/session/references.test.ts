@@ -90,6 +90,28 @@ describe("adding a reference", () => {
     expect(validateSession(session)).toEqual([]);
   });
 
+  test("recording a note later keeps the role the reference was given", () => {
+    const { context, image, manifest } = setup();
+    const logo = image("logo.png");
+    addReference(context, "poster", { file: logo, role: "fixed" });
+    expect(addReference(context, "poster", { file: logo, note: "Theirs." })).toMatchObject({
+      ok: true,
+      value: { changed: true, reference: { role: "fixed", note: "Theirs." } },
+    });
+    expect(manifest().references[0].role).toBe("fixed");
+  });
+
+  test("a file with spaces or accents in its name is stored under a name the page can serve", () => {
+    const { context, image, manifest, session } = setup();
+    expect(addReference(context, "poster", { file: image("Mood board — été.PNG") }).ok).toBe(true);
+    expect(manifest().references[0]).toMatchObject({
+      id: "mood-board-ete",
+      file: "mood-board-ete.PNG",
+      role: "guide",
+    });
+    expect(validateSession(session)).toEqual([]);
+  });
+
   test("a different file with the same name gets its own id and file name", () => {
     const { context, image, manifest } = setup();
     addReference(context, "poster", { file: image("logo.png"), role: "guide" });
