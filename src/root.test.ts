@@ -49,5 +49,10 @@ describe("where sessions live", () => {
     expect(readServerSettings([], { ARTIFICIAL_SELECTION_PORT: "6002" }, here).preferredPort).toBe(6002);
     expect(readServerSettings(["--port", "0"], {}, here).preferredPort).toBe(0);
     expect(readServerSettings(["--port", "many"], {}, here).preferredPort).toBe(5174);
+    expect(readServerSettings([], { ARTIFICIAL_SELECTION_PORT: "" }, here).preferredPort).toBe(5174);
+    expect(readServerSettings(["--root", "--port", "6001"], {}, here)).toMatchObject({
+      root: { ok: true, value: here },
+      preferredPort: 6001,
+    });
   });
 });

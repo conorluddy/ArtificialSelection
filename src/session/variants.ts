@@ -1,6 +1,7 @@
 import {
   copyFileSync,
   existsSync,
+  lstatSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -25,7 +26,7 @@ import {
   variantRecordSchema,
 } from "./records.js";
 import { fail, failWithIssues, ok, type Result } from "./result.js";
-import { listFiles, readJson, restoreJson, writeJson } from "./sessionFiles.js";
+import { listFiles, readJson, snapshotFile, writeJson } from "./sessionFiles.js";
 import { loadSessionState, roundDirectoryFor, type StudioContext } from "./sessionOperations.js";
 
 // Registers one rendered image as a variant of the round being rendered. The agent makes the image; this writes
@@ -82,10 +83,11 @@ export function addVariant(context: StudioContext, session: string, input: unkno
   const number = previous?.number ?? Math.max(0, ...existing.map((variant) => variant.number)) + 1;
   const record = buildRecord(parsed.data, { id, number, fileName: placed.value.fileName, at: context.now() });
   const recordPath = join(variantsDirectory, `${id}.json`);
+  const restoreRecord = snapshotFile(recordPath);
   writeJson(recordPath, record);
   const issues = validateSession(directory);
   if (issues.length > 0) {
-    restoreJson(recordPath, previous);
+    restoreRecord();
     placed.value.undo();
     return failWithIssues("STUDIO_VARIANT_INVALID", `Variant ${id} was not added`, issues);
   }
@@ -189,7 +191,9 @@ function checkImage(
       `${path} is ${size.widthPx}×${size.heightPx} px but the brief's canvas is ${canvas.width_px}×${canvas.height_px} px. Re-render it at exactly the canvas size.`,
     );
   }
-  const isInVariantsDirectory = realpathSync(dirname(path)) === realpathSync(variantsDirectory);
+  // A link inside the folder is not the image itself: treat it as an outside file and copy what it points at.
+  const isInVariantsDirectory =
+    !lstatSync(path).isSymbolicLink() && realpathSync(dirname(path)) === realpathSync(variantsDirectory);
   return ok({ path, size, isInVariantsDirectory });
 }
 

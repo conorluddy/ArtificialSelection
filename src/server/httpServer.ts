@@ -16,6 +16,8 @@ export interface HttpServerOptions {
   /** The built review page (a folder with index.html). */
   appDirectory: string;
   context: StudioContext;
+  /** What /info reports as the sessions root; null when the server has no usable one. Defaults to the context's. */
+  reportedRoot?: string | null;
   /** Tried first; a free port is used when it is taken. 0 asks for any free port. */
   preferredPort: number;
 }
@@ -133,11 +135,8 @@ function handleRequest(
     return send(400, "Bad path");
   }
   if (path === `${API_PREFIX}/info`) {
-    return send(
-      200,
-      JSON.stringify({ app: PRODUCT_ID, root: options.context.rootDirectory }),
-      MIME_TYPES[".json"],
-    );
+    const root = options.reportedRoot === undefined ? options.context.rootDirectory : options.reportedRoot;
+    return send(200, JSON.stringify({ app: PRODUCT_ID, root }), MIME_TYPES[".json"]);
   }
   if (path.startsWith(`${API_PREFIX}/`) || path === API_PREFIX) {
     if (handleSessionRequest(options.context, request, response, path)) {

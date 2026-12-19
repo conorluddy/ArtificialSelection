@@ -33,6 +33,7 @@ const http = await startHttpServer({
   appDirectory,
   // With no usable root the page still loads and lists nothing; the tools say what to fix.
   context: context.ok ? context.value : { rootDirectory: import.meta.dirname, now: () => new Date() },
+  reportedRoot: context.ok ? context.value.rootDirectory : null,
   preferredPort: settings.preferredPort,
 });
 if (!http.ok) {

@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
@@ -267,5 +267,30 @@ describe("adding a variant", () => {
       ok: false,
       error: { code: "STUDIO_ROUND_OPEN" },
     });
+  });
+});
+
+describe("what a refused or unusual add leaves behind", () => {
+  test("a damaged record survives a refused replacement", () => {
+    const { context, render, variants } = setup();
+    writeFileSync(join(variants, "v01.json"), "{ damaged");
+    const refused = addVariant(context, "poster", {
+      image_path: render("a.png"),
+      id: "v01",
+      tool: "svg",
+      responds_to: ["j-99"],
+    });
+    expect(refused.ok).toBe(false);
+    expect(readFileSync(join(variants, "v01.json"), "utf8")).toBe("{ damaged");
+  });
+
+  test("a link in the variants folder is copied in as a real file", () => {
+    const { context, render, variants, session } = setup();
+    symlinkSync(render("target.png"), join(variants, "link.png"));
+    expect(addVariant(context, "poster", { image_path: "link.png", tool: "svg" })).toMatchObject({
+      ok: true,
+      value: { variant: { id: "v01", image: "variants/v01.png" } },
+    });
+    expect(validateSession(session)).toEqual([]);
   });
 });

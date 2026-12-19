@@ -6,6 +6,7 @@ import {
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -30,13 +31,13 @@ export function writeJson(path: string, value: unknown): void {
   renameSync(temporaryPath, path);
 }
 
-/** Puts a file back as it was before a refused write: the earlier document, or nothing. */
-export function restoreJson(path: string, previous: unknown): void {
-  if (previous === undefined) {
-    rmSync(path, { force: true });
-  } else {
-    writeJson(path, previous);
-  }
+/**
+ * Remembers a file exactly as it is, bytes and all, and returns how to put it back after a refused write. A file
+ * that was absent is removed again; one that was damaged comes back damaged, not deleted.
+ */
+export function snapshotFile(path: string): () => void {
+  const bytes = existsSync(path) && statSync(path).isFile() ? readFileSync(path) : undefined;
+  return () => (bytes === undefined ? rmSync(path, { force: true }) : writeFileSync(path, bytes));
 }
 
 export function sha256OfFile(path: string): string {

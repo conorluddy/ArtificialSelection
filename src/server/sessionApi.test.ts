@@ -94,6 +94,7 @@ describe("session read endpoints", () => {
     const image = await get(`${sessionBase}/rounds/02/variants/v01.png`);
     expect(image.status).toBe(200);
     expect(image.headers.get("content-type")).toBe("image/png");
+    expect(image.headers.get("content-security-policy")).toContain("sandbox");
     expect((await get(`${sessionBase}/references/palette-swatch.png`)).status).toBe(200);
   });
 

@@ -232,7 +232,13 @@ function serveImage(exchange: Exchange, sessionDirectory: string, segments: stri
     if (!real.startsWith(root + sep) || !statSync(real).isFile()) {
       return notFound();
     }
-    exchange.response.writeHead(200, { "content-type": type, "cache-control": "no-store" });
+    exchange.response.writeHead(200, {
+      "content-type": type,
+      "cache-control": "no-store",
+      // An SVG opened directly would otherwise run its scripts with this origin's access to the write endpoints.
+      "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+      "x-content-type-options": "nosniff",
+    });
     exchange.response.end(readFileSync(real));
   } catch {
     notFound();

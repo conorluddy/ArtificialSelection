@@ -25,7 +25,9 @@ export function readServerSettings(
   workingDirectory: string,
 ): ServerSettings {
   const explicitRoot = readOption(argumentList, "--root") ?? nonEmpty(environment[ROOT_ENVIRONMENT_VARIABLE]);
-  const port = Number(readOption(argumentList, "--port") ?? environment[PORT_ENVIRONMENT_VARIABLE]);
+  const port = Number(
+    readOption(argumentList, "--port") ?? nonEmpty(environment[PORT_ENVIRONMENT_VARIABLE]) ?? Number.NaN,
+  );
   return {
     root: checkRoot(resolve(workingDirectory, explicitRoot ?? "."), explicitRoot !== undefined),
     preferredPort: Number.isInteger(port) && port >= 0 && port <= 65535 ? port : DEFAULT_PORT,
@@ -61,8 +63,13 @@ function readOption(argumentList: string[], name: string): string | undefined {
   return inline
     ? nonEmpty(inline.slice(name.length + 1))
     : index >= 0
-      ? nonEmpty(argumentList[index + 1])
+      ? optionValue(argumentList[index + 1])
       : undefined;
+}
+
+/** The token after a flag, unless it is another flag. */
+function optionValue(value: string | undefined): string | undefined {
+  return value?.startsWith("--") ? undefined : nonEmpty(value);
 }
 
 function nonEmpty(value: string | undefined): string | undefined {

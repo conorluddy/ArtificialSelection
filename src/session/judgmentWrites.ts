@@ -5,7 +5,7 @@ import { validateSession } from "./readSession.js";
 import { type JudgmentsRecord, judgmentsRecordSchema, type RoundRecord } from "./records.js";
 import { fail, failWithIssues, ok, type Result } from "./result.js";
 import { emptyJudgments, ensureJudgmentsEditable, lockJudgments, markRoundJudged } from "./roundStatus.js";
-import { readJson, restoreJson, writeJson } from "./sessionFiles.js";
+import { readJson, snapshotFile, writeJson } from "./sessionFiles.js";
 
 // The person's side of a round, written by the review page: save judgments while the round is ready, then send
 // the round, which locks them. These are the only writers of judgments.json.
@@ -46,11 +46,11 @@ export function putJudgments(location: RoundLocation, body: unknown): Result<Jud
     );
   }
   const path = join(roundDirectory, SESSION_PATHS.judgmentsFile);
-  const previous = readJson(path);
+  const restore = snapshotFile(path);
   writeJson(path, parsed.data);
   const issues = validateSession(sessionDirectory);
   if (issues.length > 0) {
-    restoreJson(path, previous);
+    restore();
     return failWithIssues(issues[0]?.code ?? "STUDIO_SCHEMA_INVALID", "Judgments rejected", issues);
   }
   return ok(parsed.data);
@@ -70,14 +70,15 @@ export function judgeRound(
   }
   const roundPath = join(roundDirectory, SESSION_PATHS.roundFile);
   const judgmentsPath = join(roundDirectory, SESSION_PATHS.judgmentsFile);
-  const previousJudgments = readJson(judgmentsPath);
-  const current = judgmentsRecordSchema.safeParse(previousJudgments);
+  const restoreJudgments = snapshotFile(judgmentsPath);
+  const restoreRound = snapshotFile(roundPath);
+  const current = judgmentsRecordSchema.safeParse(readJson(judgmentsPath));
   writeJson(judgmentsPath, lockJudgments(current.success ? current.data : emptyJudgments(round.number)));
   writeJson(roundPath, judged.value);
   const issues = validateSession(sessionDirectory);
   if (issues.length > 0) {
-    writeJson(roundPath, round);
-    restoreJson(judgmentsPath, previousJudgments);
+    restoreRound();
+    restoreJudgments();
     return failWithIssues(issues[0]?.code ?? "STUDIO_SCHEMA_INVALID", "Round not sent", issues);
   }
   return ok(describeRound(roundDirectory, judged.value));

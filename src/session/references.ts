@@ -9,7 +9,7 @@ import {
   referenceManifestSchema,
 } from "./records.js";
 import { fail, failWithIssues, ok, type Result } from "./result.js";
-import { readJson, restoreJson, sha256OfFile, writeJson } from "./sessionFiles.js";
+import { readJson, sha256OfFile, snapshotFile, writeJson } from "./sessionFiles.js";
 import { type StudioContext, sessionDirectoryFor } from "./sessionOperations.js";
 
 // Copies one reference file into <session>/references/ and records it in references.json. The note is the
@@ -94,12 +94,13 @@ export function addReference(
   };
   const destination = join(referencesDirectory, fileName);
   mkdirSync(referencesDirectory, { recursive: true });
+  const restoreManifest = snapshotFile(manifestPath);
   copyFileSync(sourcePath, destination);
   writeJson(manifestPath, { ...manifest, references: [...manifest.references, entry] });
   const issues = validateSession(directory);
   if (issues.length > 0) {
     rmSync(destination, { force: true });
-    restoreJson(manifestPath, previous);
+    restoreManifest();
     return failWithIssues(
       "STUDIO_SCHEMA_INVALID",
       "The reference made the session invalid, so it was not added",
