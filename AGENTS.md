@@ -2,7 +2,7 @@
 
 ## This project
 
-**ArtificialStudio**: <One sentence: what this is and who it is for.>
+**Artificial Selection** (`artificialselection`): a local MCP server where a person and an agent iterate on static designs in rounds; the agent renders variants, the person marks, rates and notes them on a review page, and the agent reads those judgments.
 
 <!-- Add the stack, where the code lives and how to test it. Keep this section under 15 lines. -->
 

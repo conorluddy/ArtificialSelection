@@ -1,0 +1,21 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+test-results/
+playwright-report/
+*.tgz
+.DS_Store
+.env
+.env.*
+.idea/
+.vscode/
+
+# Compiled from app/ui/tokens/tokens.json by `pnpm build:tokens`.
+app/ui/tokens.css
+
+# Sessions made while trying the server from this checkout.
+/selection/
+
+# Agent worktrees
+.claude/worktrees/

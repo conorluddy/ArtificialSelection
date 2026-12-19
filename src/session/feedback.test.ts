@@ -1,0 +1,98 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, test } from "vitest";
+import { readFeedback, waitForFeedback } from "./feedback.js";
+import { ensureSession, startNextRound } from "./sessionOperations.js";
+import { contextFor, createTemporaryRoot, rootWithDemoSession } from "./testing.js";
+
+/** Marks the fixture's round 2 judged the way the review page would. */
+function judgeRoundTwo(session: string, personNote: string | null): void {
+  const judgmentsPath = join(session, "rounds/02/judgments.json");
+  writeFileSync(
+    judgmentsPath,
+    JSON.stringify({ ...JSON.parse(readFileSync(judgmentsPath, "utf8")), locked: true }),
+  );
+  const roundPath = join(session, "rounds/02/round.json");
+  const round = JSON.parse(readFileSync(roundPath, "utf8"));
+  writeFileSync(
+    roundPath,
+    JSON.stringify({
+      ...round,
+      status: "judged",
+      judged_at: "2026-12-01T11:00:00.000Z",
+      person_note: personNote,
+    }),
+  );
+}
+
+describe("reading feedback", () => {
+  test("a judged round returns its judgments, the person's note and the round summary", () => {
+    const { root, session } = rootWithDemoSession();
+    judgeRoundTwo(session, "Nearly.");
+    expect(readFeedback(contextFor(root), "demo")).toMatchObject({
+      ok: true,
+      value: {
+        status: "judged",
+        round: 2,
+        person_note: "Nearly.",
+        summary: expect.stringContaining("Narrowed"),
+        judgments: { locked: true },
+      },
+    });
+  });
+
+  test("a ready round is pending, which is an answer and not an error", () => {
+    const { root } = rootWithDemoSession();
+    expect(readFeedback(contextFor(root), "demo")).toEqual({
+      ok: true,
+      value: { status: "pending", session: "demo", round: 2, waited_seconds: 0 },
+    });
+  });
+
+  test("a rendering round cannot be asked about", () => {
+    const root = createTemporaryRoot();
+    ensureSession(contextFor(root), "poster", {
+      title: "P",
+      direction: "",
+      required_copy: [],
+      canvas: { width_px: 64, height_px: 64 },
+    });
+    startNextRound(contextFor(root), "poster");
+    expect(readFeedback(contextFor(root), "poster")).toMatchObject({
+      ok: false,
+      error: { code: "STUDIO_ROUND_OPEN", message: expect.stringContaining("ready_round") },
+    });
+  });
+});
+
+describe("waiting for feedback", () => {
+  test("gives up after the wait and says how long it waited", async () => {
+    const { root } = rootWithDemoSession();
+    const startedAtMs = Date.now();
+    expect(await waitForFeedback(contextFor(root), "demo", { waitSeconds: 0.3 })).toMatchObject({
+      ok: true,
+      value: { status: "pending", round: 2 },
+    });
+    expect(Date.now() - startedAtMs).toBeGreaterThanOrEqual(250);
+  });
+
+  test("returns as soon as the person sends the round", async () => {
+    const { root, session } = rootWithDemoSession();
+    const waiting = waitForFeedback(contextFor(root), "demo", { waitSeconds: 10 });
+    setTimeout(() => judgeRoundTwo(session, null), 300);
+    const startedAtMs = Date.now();
+    expect(await waiting).toMatchObject({ ok: true, value: { status: "judged", round: 2 } });
+    expect(Date.now() - startedAtMs).toBeLessThan(3000);
+  });
+
+  test("an abort ends the wait early", async () => {
+    const { root } = rootWithDemoSession();
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(), 100);
+    const startedAtMs = Date.now();
+    expect(
+      await waitForFeedback(contextFor(root), "demo", { waitSeconds: 10, signal: controller.signal }),
+    ).toMatchObject({ ok: true, value: { status: "pending" } });
+    expect(Date.now() - startedAtMs).toBeLessThan(2000);
+  });
+});

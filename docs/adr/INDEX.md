@@ -3,3 +3,7 @@
 
 | ID | Title | Status | Date |
 | --- | --- | --- | --- |
+| [ADR-0001](0001-one-local-process-speaks-mcp-over-stdio-and-serves-the-review-page.md) | One local process speaks MCP over stdio and serves the review page | accepted | 2026-12-19 |
+| [ADR-0002](0002-the-session-folder-on-disk-is-the-contract-and-the-only-state.md) | The session folder on disk is the contract and the only state | accepted | 2026-12-19 |
+| [ADR-0003](0003-one-zod-schema-per-record-gives-the-type-the-file-check-and-the-tool-input.md) | One Zod schema per record gives the type, the file check and the tool input | proposed | 2026-12-19 |
+| [ADR-0004](0004-get-feedback-waits-a-bounded-time-and-returns-pending.md) | get_feedback waits a bounded time and returns pending | proposed | 2026-12-19 |
