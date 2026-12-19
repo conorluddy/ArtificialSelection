@@ -1,5 +1,8 @@
 # Artificial Selection
 
+<img width="1512" height="827" alt="Screenshot 2026-12-19 at 23 36 11" src="https://github.com/user-attachments/assets/cf86485f-d8c3-4f8a-ba51-cd2567e2140c" />
+
+
 A local MCP server where a person and an agent iterate on static designs (posters, cards, title stills) in rounds. The agent renders image variants with whatever tools it likes. The person opens a local web page, marks regions, rates them 1 to 5, writes notes and presses **Send to agent**. The agent reads those judgments and renders the next round in response.
 
 It renders nothing itself and never calls a model. It is the review surface and the bookkeeping between the two.
