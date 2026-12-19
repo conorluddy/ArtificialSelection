@@ -1,0 +1,44 @@
+@layer sel.components {
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sel-space-3);
+    min-inline-size: 0;
+  }
+
+  .label {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    /* The studio's field labels are small mono capitals, as every canvas screen draws them. */
+    color: var(--sel-text-tertiary);
+    font-family: var(--font-sel-mono);
+    font-size: var(--sel-font-size-label);
+    letter-spacing: var(--sel-tracking-label);
+    text-transform: uppercase;
+  }
+
+  .unit {
+    color: var(--sel-text-quiet);
+    font-family: var(--font-sel-mono);
+    font-size: var(--sel-font-size-label);
+    letter-spacing: var(--sel-tracking-unit);
+  }
+
+  .input {
+    block-size: var(--sel-height-medium);
+    min-inline-size: 0;
+    padding: 0 9px;
+    border: 1px solid var(--sel-line);
+    border-radius: var(--sel-radius-control);
+    background: var(--sel-fill-field);
+    color: var(--sel-bone);
+    font-family: var(--font-sel-mono);
+    font-size: var(--sel-font-size-value);
+
+    &:focus-visible {
+      border-color: var(--sel-line-focus);
+      outline: none;
+    }
+  }
+}

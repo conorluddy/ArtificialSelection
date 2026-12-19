@@ -1,0 +1,37 @@
+.message {
+  margin: auto;
+  max-width: 420px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--sel-text-secondary);
+}
+
+.messageHeading {
+  margin: 0;
+  font-size: var(--sel-font-size-title);
+  font-weight: 300;
+  letter-spacing: -0.01em;
+  color: var(--sel-text-primary);
+}
+
+.historyLink,
+.topBarLink {
+  font-family: var(--font-sel-mono);
+  font-size: var(--sel-font-size-label);
+  letter-spacing: var(--sel-tracking-label);
+  color: var(--sel-text-secondary);
+  text-decoration: none;
+}
+
+.historyLink {
+  padding: 5px 8px;
+  border: 1px solid var(--sel-line);
+  border-radius: 2px;
+}
+
+.historyLink:hover,
+.topBarLink:hover {
+  color: var(--sel-text-primary);
+}

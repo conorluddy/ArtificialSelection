@@ -1,0 +1,24 @@
+@layer sel.components {
+  .divider {
+    --divider-color: var(--sel-line-divider);
+
+    display: block;
+    flex-shrink: 0;
+    background: var(--divider-color);
+
+    &[data-tone="strong"] {
+      --divider-color: var(--sel-line-strong);
+    }
+
+    &[data-orientation="horizontal"] {
+      inline-size: 100%;
+      block-size: 1px;
+    }
+
+    &[data-orientation="vertical"] {
+      display: inline-block;
+      inline-size: 1px;
+      block-size: var(--divider-length);
+    }
+  }
+}

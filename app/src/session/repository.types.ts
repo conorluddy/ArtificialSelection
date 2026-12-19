@@ -1,0 +1,94 @@
+import type { CategoryId, JudgmentId, RegionId, RoundId, VariantId, WorkspaceId } from "../domain/ids";
+import type { Result } from "../domain/result";
+import type {
+  Category,
+  Judgment,
+  Region,
+  RegionRect,
+  Round,
+  Variant,
+  Workspace,
+} from "../domain/studio.types";
+
+// The contract screens program against: one open studio session. Every method resolves to a Result; none throws.
+// Region and judgment writes apply at once and reach the server shortly after (see SaveStatus).
+
+// === OBSERVABLE SIDE EFFECTS ===
+
+export type RecordKind = "workspace" | "round" | "region" | "judgment" | "category";
+
+export interface Change {
+  action: "created" | "updated" | "deleted";
+  record: RecordKind;
+  id: string;
+}
+
+/** What a write returns: the result, what it touched, and anything worth telling the person. */
+export interface Mutation<T> {
+  data: T;
+  changes: readonly Change[];
+  warnings: readonly string[];
+}
+
+// === INPUTS ===
+
+export type WorkspaceEdit = Partial<Pick<Workspace, "categoryOrder">>;
+
+export interface NewRegion {
+  id: RegionId;
+  variantId: VariantId;
+  rect: RegionRect;
+  elementLabel: string | null;
+}
+
+/** Everything needed to undo a region deletion with `restoreRegion`. */
+export interface DeletedRegion {
+  region: Region;
+  judgments: readonly Judgment[];
+}
+
+/** A judgment needs a rating, a note or both; delete it to clear it. */
+export interface NewJudgment {
+  id: JudgmentId;
+  regionId: RegionId;
+  categoryId: CategoryId | null;
+  rating: Judgment["rating"];
+  note: string | null;
+}
+
+// === REPOSITORY ===
+
+export interface StudioRepository {
+  getWorkspace(id: WorkspaceId): Promise<Result<Workspace>>;
+  /** Category order is kept in this browser. */
+  updateWorkspace(id: WorkspaceId, edit: WorkspaceEdit): Promise<Result<Mutation<Workspace>>>;
+
+  /** Oldest first. */
+  listRounds(workspaceId: WorkspaceId): Promise<Result<readonly Round[]>>;
+  getRound(id: RoundId): Promise<Result<Round>>;
+  /** In sheet order. A rendering round lists the variants that have landed so far. */
+  listVariants(roundId: RoundId): Promise<Result<readonly Variant[]>>;
+  /** Sends a ready round to the agent with an optional note. Its judgments lock. */
+  judgeRound(id: RoundId, personNote: string | null): Promise<Result<Mutation<Round>>>;
+
+  /** Creates or edits a region on a ready round; a new one gets the next session-wide number. */
+  saveRegion(input: NewRegion): Promise<Result<Mutation<Region>>>;
+  /** Removes the region and its judgments, returning what `restoreRegion` needs. */
+  deleteRegion(id: RegionId): Promise<Result<Mutation<DeletedRegion>>>;
+  restoreRegion(deleted: DeletedRegion): Promise<Result<Mutation<Region>>>;
+  listRegions(
+    query: { workspaceId: WorkspaceId } | { variantId: VariantId },
+  ): Promise<Result<readonly Region[]>>;
+
+  /** Touches only the judgment it names. */
+  saveJudgment(input: NewJudgment): Promise<Result<Mutation<Judgment>>>;
+  deleteJudgment(id: JudgmentId): Promise<Result<Mutation<Judgment>>>;
+  listJudgments(
+    query: { workspaceId: WorkspaceId } | { regionId: RegionId },
+  ): Promise<Result<readonly Judgment[]>>;
+
+  /** New categories join the end of the order. Archive is `isArchived`; rename keeps the ID. Kept in this browser. */
+  saveCategory(category: Category): Promise<Result<Mutation<Category>>>;
+  /** In the session's category order, archived ones included. */
+  listCategories(workspaceId: WorkspaceId): Promise<Result<readonly Category[]>>;
+}

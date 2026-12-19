@@ -1,0 +1,48 @@
+@layer sel.components {
+  .select {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sel-space-5);
+    min-inline-size: 150px;
+    block-size: var(--sel-height-small);
+    padding: 0 9px;
+    border: 1px solid var(--sel-line);
+    border-radius: var(--sel-radius-control);
+    background: var(--sel-fill-field);
+    color: var(--sel-bone);
+    font-family: var(--font-sel-sans);
+    font-size: var(--sel-font-size-body);
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      border-color: var(--sel-line-hover);
+    }
+
+    &[data-density="compact"] {
+      gap: var(--sel-space-3);
+      min-inline-size: 0;
+      block-size: auto;
+      padding: var(--sel-space-2) var(--sel-space-4);
+      border-color: var(--sel-line-strong);
+      background: transparent;
+      color: var(--sel-text-primary);
+      font-family: var(--font-sel-mono);
+      font-size: var(--sel-font-size-label);
+      letter-spacing: var(--sel-tracking-ui);
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+  }
+
+  .position {
+    .select[data-density="compact"] & {
+      color: inherit;
+    }
+
+    color: var(--sel-text-tertiary);
+    font-family: var(--font-sel-mono);
+    font-size: var(--sel-font-size-label);
+    font-variant-numeric: tabular-nums;
+  }
+}

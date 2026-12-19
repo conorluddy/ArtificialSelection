@@ -1,0 +1,11 @@
+@layer sel.components {
+  .kbd {
+    padding: 2px 5px;
+    border: 1px solid var(--sel-line-strong);
+    border-radius: var(--sel-radius-control);
+    color: var(--sel-text-tertiary);
+    font-family: var(--font-sel-mono);
+    font-size: var(--sel-font-size-label);
+    white-space: nowrap;
+  }
+}

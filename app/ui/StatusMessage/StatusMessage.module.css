@@ -1,0 +1,34 @@
+@layer sel.components {
+  .statusMessage {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 9px var(--sel-space-5);
+    border: 1px solid var(--sel-line-divider);
+    background: var(--sel-fill-field);
+  }
+
+  .mark {
+    display: flex;
+    margin-block-start: var(--sel-space-2);
+  }
+
+  .body {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .code {
+    color: var(--sel-text-strong);
+    font-family: var(--font-sel-mono);
+    font-size: var(--sel-font-size-label);
+    letter-spacing: var(--sel-tracking-label);
+  }
+
+  .text {
+    color: var(--sel-text-body);
+    font-size: var(--sel-font-size-value);
+    line-height: var(--sel-line-height-status);
+  }
+}

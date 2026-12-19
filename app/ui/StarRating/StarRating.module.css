@@ -1,0 +1,61 @@
+@layer sel.components {
+  .starRating {
+    display: inline-flex;
+    gap: var(--sel-star-gap);
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    line-height: var(--sel-line-height-tight);
+  }
+
+  .star {
+    color: var(--sel-star-off);
+    font-size: var(--sel-font-size-lead);
+    line-height: var(--sel-line-height-tight);
+    cursor: pointer;
+
+    &::before {
+      content: "☆";
+    }
+
+    &[data-filled] {
+      color: var(--sel-star-on);
+
+      &::before {
+        content: "★";
+      }
+    }
+
+    &:has(input:focus-visible) {
+      outline: var(--sel-outline-width) solid var(--sel-line-focus);
+      outline-offset: 2px;
+    }
+
+    .starRating[data-density="list"] & {
+      font-size: var(--sel-font-size-body);
+    }
+
+    .starRating[data-read-only] & {
+      cursor: default;
+    }
+
+    /* Hover preview: while the pointer is over the group, light the hovered star and every star before it. */
+    .starRating:not([data-read-only]):hover & {
+      color: var(--sel-star-off);
+
+      &::before {
+        content: "☆";
+      }
+    }
+
+    .starRating:not([data-read-only]) &:hover,
+    .starRating:not([data-read-only]) &:has(~ .star:hover) {
+      color: var(--sel-star-on);
+
+      &::before {
+        content: "★";
+      }
+    }
+  }
+}

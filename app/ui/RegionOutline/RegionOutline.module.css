@@ -1,0 +1,51 @@
+@layer sel.components {
+  .regionOutline {
+    --region-line-style: solid;
+
+    position: absolute;
+    inset-inline-start: var(--region-x);
+    inset-block-start: var(--region-y);
+    inline-size: var(--region-width);
+    block-size: var(--region-height);
+    border: var(--sel-outline-width) var(--region-line-style) var(--sel-outline-light);
+    outline: var(--sel-outline-width) var(--region-line-style) var(--sel-outline-dark);
+
+    &[data-state="drawing"] {
+      --region-line-style: dashed;
+    }
+
+    &[data-state="muted"] {
+      opacity: var(--sel-opacity-muted);
+    }
+  }
+
+  .label {
+    position: absolute;
+    inset-inline-start: -1px;
+    inset-block-start: -18px;
+    padding: 2px 5px;
+    background: var(--sel-outline-dark);
+    color: var(--sel-outline-light);
+    font-family: var(--font-sel-mono);
+    font-size: var(--sel-font-size-label);
+    letter-spacing: var(--sel-tracking-tag);
+    text-transform: uppercase;
+    white-space: nowrap;
+
+    .regionOutline[data-state="drawing"] & {
+      inset-block: auto -18px;
+      background: var(--sel-outline-light);
+      color: var(--sel-outline-dark);
+    }
+  }
+
+  .handle {
+    position: absolute;
+    inset-inline-end: -5px;
+    inset-block-end: -5px;
+    inline-size: var(--sel-handle-size);
+    block-size: var(--sel-handle-size);
+    border: 1px solid var(--sel-outline-dark);
+    background: var(--sel-outline-light);
+  }
+}
