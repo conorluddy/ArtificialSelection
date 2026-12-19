@@ -11,4 +11,5 @@ export const WRITE_HEADER = "x-artificialselection";
 
 export const ROOT_ENVIRONMENT_VARIABLE = "ARTIFICIAL_SELECTION_ROOT";
 export const PORT_ENVIRONMENT_VARIABLE = "ARTIFICIAL_SELECTION_PORT";
-export const DEFAULT_PORT = 5174;
+/** One hundred above the port of the studio this was ported from, which is often running beside it. */
+export const DEFAULT_PORT = 5274;

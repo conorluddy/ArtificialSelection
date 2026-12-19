@@ -8,7 +8,7 @@ describe("where sessions live", () => {
   test("defaults to the directory the server was started in, on the default port", () => {
     expect(readServerSettings([], {}, here)).toEqual({
       root: { ok: true, value: here },
-      preferredPort: 5174,
+      preferredPort: 5274,
     });
   });
 
@@ -48,8 +48,8 @@ describe("where sessions live", () => {
     ).toBe(6001);
     expect(readServerSettings([], { ARTIFICIAL_SELECTION_PORT: "6002" }, here).preferredPort).toBe(6002);
     expect(readServerSettings(["--port", "0"], {}, here).preferredPort).toBe(0);
-    expect(readServerSettings(["--port", "many"], {}, here).preferredPort).toBe(5174);
-    expect(readServerSettings([], { ARTIFICIAL_SELECTION_PORT: "" }, here).preferredPort).toBe(5174);
+    expect(readServerSettings(["--port", "many"], {}, here).preferredPort).toBe(5274);
+    expect(readServerSettings([], { ARTIFICIAL_SELECTION_PORT: "" }, here).preferredPort).toBe(5274);
     expect(readServerSettings(["--root", "--port", "6001"], {}, here)).toMatchObject({
       root: { ok: true, value: here },
       preferredPort: 6001,

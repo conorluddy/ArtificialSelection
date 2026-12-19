@@ -60,8 +60,8 @@ describe("review page server", () => {
   });
 
   test("a session's address opens the page on that session", () => {
-    expect(sessionUrl("http://127.0.0.1:5174", "launch-poster")).toBe(
-      "http://127.0.0.1:5174/?session=launch-poster",
+    expect(sessionUrl("http://127.0.0.1:5274", "launch-poster")).toBe(
+      "http://127.0.0.1:5274/?session=launch-poster",
     );
   });
 });

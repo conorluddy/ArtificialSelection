@@ -41,7 +41,7 @@ import { toolFailure, toolResultFrom, toolSuccess } from "./toolResult.js";
 export interface ToolDependencies {
   /** Where sessions live, or why that is unusable; every tool reports the reason. */
   context: Result<StudioContext>;
-  /** The review page's origin, e.g. http://127.0.0.1:5174. */
+  /** The review page's origin, e.g. http://127.0.0.1:5274. */
   reviewOrigin: string;
 }
 

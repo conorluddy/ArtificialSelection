@@ -4,7 +4,7 @@ A local MCP server where a person and an agent iterate on static designs (poster
 
 It renders nothing itself and never calls a model. It is the review surface and the bookkeeping between the two.
 
-Status: 0.1.0, not yet published to npm.
+Status: 0.1.0.
 
 ## Install
 
@@ -46,7 +46,7 @@ Desktop hosts start servers with no project directory. If the root is missing, n
 
 ### Port
 
-The review page prefers port 5174 (`--port` or `ARTIFICIAL_SELECTION_PORT` to change it) and takes a free port when that one is busy, since each agent session starts its own server. `open_session` returns the real URL. The server ends when the agent session ends; the page then shows saves failing with a retry, and reopening the session picks up from the files.
+The review page prefers port 5274 (`--port` or `ARTIFICIAL_SELECTION_PORT` to change it) and takes a free port when that one is busy, since each agent session starts its own server. `open_session` returns the real URL. The server ends when the agent session ends; the page then shows saves failing with a retry, and reopening the session picks up from the files.
 
 ## The loop
 
