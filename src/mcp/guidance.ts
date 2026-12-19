@@ -1,0 +1,72 @@
+// What the agent is told, and when. There is no skill: the procedure reaches the agent through the server's
+// instructions (always in context, so short), each tool's description (what it is for and when to call it) and
+// the results of the tools where a decision is about to be made.
+
+// === SERVER INSTRUCTIONS ===
+
+export const SERVER_INSTRUCTIONS = `Artificial Selection is a review surface for static designs (posters, cards, title stills). You render image variants with your own tools; the person judges them on a local web page; you read their judgments and render the next round. It renders nothing itself. Stills only: if the brief needs motion, say so and stop.
+
+The loop:
+1. open_session with a session name and a brief (title, direction, required_copy, canvas). It returns the review URL. Call it with only the name to reopen a session.
+2. add_reference for each file the person gave you. Read the references before choosing a look.
+3. start_round. It returns the folder for this round's images and how many to make.
+4. Render each variant at exactly the canvas size, with the required copy verbatim, then add_variant for each.
+5. Look at every variant at full size, fix what fails, then ready_round with a summary of what changed and why.
+6. Give the person the review URL and ask them to judge and press "Send to agent". Do not guess their taste while you wait.
+7. get_feedback. It returns "pending" until they send the round; call it again, or wait for them to tell you.
+8. start_round again and act on the judgments. Stop when the person says they are done, and name the variant they chose by round and id.
+
+Everything is kept in the session folder. Write images into a round's variants folder; leave every other file to these tools.`;
+
+// === TOOL DESCRIPTIONS ===
+
+export const TOOL_DESCRIPTIONS = {
+  open_session:
+    "Create a design session from a brief, or reopen an existing one by name. Call this first: when the person wants design directions for a brief, or wants to continue an earlier session. Returns the session folder, the review URL to give the person, and where the session stands. Safe to repeat: the same name and brief change nothing; a different brief for an existing name is refused.",
+  add_reference:
+    "Copy a reference file the person gave you (a logo, a palette, an example they like) into the session. role is `fixed` when it must appear unaltered in every variant, `guide` when it only steers the look. note is the person's own words about it, verbatim; never put your own observations there. Call it again with the same file to record their note later. Ask the person for a missing reference rather than inventing one.",
+  start_round:
+    "Open the next round for rendering. Call it after open_session for the first round, and after get_feedback returns judgments for each later round. Returns the folder to write this round's images into, the canvas size and the limit on variants. Refused until the previous round has been judged.",
+  add_variant:
+    "Register one rendered image as a variant of the round you are rendering. Call it once per image, as each is finished: the person sees it appear. The image must be a PNG, JPEG or WebP at exactly the brief's canvas size; one outside the round's folder is copied in. Record how it was made (tool, settings, seed) and, from round two on, the IDs of the judgments it responds to. Pass an existing id to replace a variant you re-rendered.",
+  ready_round:
+    "Finish the round and hand it to the person. Call it once every variant is added and you have looked at each at full size. summary says what changed since the last round, why, and why this many variants; the person reads it. Validates the whole round; if it reports problems, fix them and call it again.",
+  get_feedback:
+    "Read the person's judgments on the latest round. Call it after ready_round and after telling the person the review URL. Waits up to wait_seconds for them to press Send to agent, then returns either their judgments with how to act on them, or status `pending`. Pending is normal: call again, or stop and wait for the person to say they have sent it.",
+  list_sessions:
+    "List the design sessions under this server's root, newest first, with each one's latest round and its status. Use it when the person refers to an earlier session, or to find a name to reopen.",
+} as const;
+
+// === GUIDANCE RETURNED WITH RESULTS ===
+
+/** With start_round: how many variants to make, and what to check before ready_round. */
+export function roundGuidance(round: number, maxVariants: number): string {
+  const size =
+    round === 1
+      ? `Round 1 has no judgments to go on, so go wide: close to the limit of ${maxVariants}, with genuinely different directions (different layout, type, palette or rendering method), not variations of one idea.`
+      : `Choose how many variants to make, up to ${maxVariants}. As judgments converge, go narrower: 3 to 6 variants refining what was rated well, plus one or two explorations of something new. If the last feedback was mostly negative or empty, stay wide.`;
+  return `${size} State the number and why in the ready_round summary.
+
+Before ready_round, look at every variant at full size, not as a contact sheet: thumbnails hide overlapping labels and clipped text. Check that each line of required copy is present, exact and legible, that nothing overlaps by accident, and that nothing is clipped at the edges. Re-render what fails and add it again under the same id.`;
+}
+
+/** With get_feedback, when the round is judged: how to turn judgments into the next round. */
+export const FEEDBACK_RULES = `Acting on these judgments in the next round:
+- Rated 4 or 5: keep that choice (layout, type, palette) and vary one thing around it. Cite the judgment's id in that variant's responds_to.
+- Rated 1 or 2: change what the note or category names, and do not carry that trait forward. Cite the id.
+- Rated 3, rated 0 (a note without a rating) or not judged at all: neutral. Spend the round's exploratory variants here, on new directions with an empty responds_to.
+- A judgment belongs to its region. Change that part (the headline, the logo, the background) and leave the rest of that variant's approach alone. A category carries guidance; follow it.
+- person_note is about the whole round and outranks your reading of the ratings.
+- If the same trait is liked in one place and disliked in another, resolve it region by region and say so in the next summary.
+- Use only judgment ids that appear here. Never invent one.
+- Never invent figures on a variant. Use the person's data and list each in the variant's claims, or mark the copy as placeholder.`;
+
+/** With get_feedback, when the person has not sent the round yet. */
+export function pendingGuidance(round: number, reviewUrl: string): string {
+  return `The person has not sent round ${round} yet. This is not an error. Either call get_feedback again, or tell them you are waiting and stop until they say they have pressed "Send to agent" at ${reviewUrl}. Do not start the next round or guess at their judgments.`;
+}
+
+/** With ready_round: what to say to the person. */
+export function handoverGuidance(round: number, reviewUrl: string): string {
+  return `Round ${round} is ready. Tell the person to open ${reviewUrl}, mark and rate what they like and dislike, and press "Send to agent". Then call get_feedback.`;
+}
