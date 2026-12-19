@@ -1,0 +1,15 @@
+{
+  "schema_version": "1.0.0",
+  "title": "Artificial Selection launch poster",
+  "direction": "A poster announcing the tool. Darwinian in spirit: variation, selection, descent. Confident and spare, more field notebook than tech startup.",
+  "required_copy": [
+    "Artificial Selection",
+    "You choose what survives."
+  ],
+  "canvas": {
+    "width_px": 1080,
+    "height_px": 1350
+  },
+  "max_variants": 6,
+  "created_at": "2026-12-19T23:20:52.742Z"
+}

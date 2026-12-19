@@ -1,9 +1,10 @@
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { connectAgent, type ScriptedAgent } from "../src/mcp/testing.js";
 import { solidPng } from "../src/session/testing.js";
+import { collectPageErrors, markRegionAndRate } from "./person.js";
 
 // The round loop, end to end: a scripted agent drives the packaged server through a real MCP client while a
 // person works in a real browser.
@@ -163,56 +164,4 @@ async function renderRound(
     variants.push(added.data.variant);
   }
   return variants;
-}
-
-async function markRegionAndRate(
-  page: Page,
-  options: {
-    category: string;
-    stars: number;
-    from: [number, number];
-    to: [number, number];
-    unsavedNote?: string;
-  },
-): Promise<void> {
-  const marking = page.getByRole("button", { name: "◆ Marking" });
-  if ((await marking.getAttribute("aria-pressed")) !== "true") {
-    await marking.click();
-  }
-  const artwork = page.getByRole("main").getByRole("img").first();
-  const box = await artwork.boundingBox();
-  if (!box) {
-    throw new Error("The artwork has no bounding box; is it on screen?");
-  }
-  await page.mouse.move(box.x + box.width * options.from[0], box.y + box.height * options.from[1]);
-  await page.mouse.down();
-  await page.mouse.move(box.x + box.width * options.to[0], box.y + box.height * options.to[1], { steps: 8 });
-  await page.mouse.up();
-  const popover = page.getByRole("dialog");
-  const stars = popover.getByRole("group", { name: new RegExp(`^${options.category}`) });
-  // The radio is visually hidden; its star label is what a person clicks.
-  await stars
-    .getByRole("radio", { name: new RegExp(`^${options.stars} of 5`) })
-    .locator("..")
-    .click();
-  await expect(
-    popover.getByRole("group", { name: new RegExp(`^${options.category}: ${options.stars} of 5`) }),
-  ).toBeVisible();
-  if (options.unsavedNote) {
-    await popover.getByRole("button", { name: `Add note on ${options.category}` }).click();
-    await popover.getByRole("textbox", { name: `Note on ${options.category}` }).fill(options.unsavedNote);
-  }
-  await popover.getByRole("button", { name: "Done" }).click();
-  await expect(popover).toBeHidden();
-}
-
-function collectPageErrors(page: Page): string[] {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  page.on("console", (message) => {
-    if (message.type() === "error") {
-      errors.push(message.text());
-    }
-  });
-  return errors;
 }

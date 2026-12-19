@@ -1,0 +1,98 @@
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { extname, join, normalize, resolve, sep } from "node:path";
+import { expect, test } from "@playwright/test";
+import { collectPageErrors, markRegionAndRate } from "./person.js";
+
+// The project site: the review page built with no server behind it, over the session committed in
+// site/sessions/. Served here the way GitHub Pages serves it: under /artificialselection/, files only, and
+// 404.html for any address that is not a file.
+
+const SITE_DIRECTORY = resolve(import.meta.dirname, "../site/dist");
+const BASE = "/artificialselection";
+const TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".json": "application/json",
+  ".png": "image/png",
+};
+
+let server: Server;
+let origin = "";
+
+test.beforeAll(async () => {
+  if (!existsSync(join(SITE_DIRECTORY, "index.html"))) {
+    throw new Error("site/dist is not built; run pnpm build:pages (pnpm e2e does).");
+  }
+  server = createServer((request, response) => {
+    const file = siteFileFor(request.url ?? "/");
+    const served = file ?? join(SITE_DIRECTORY, "404.html");
+    response.writeHead(file ? 200 : 404, {
+      "content-type": TYPES[extname(served)] ?? "application/octet-stream",
+    });
+    response.end(readFileSync(served));
+  });
+  await new Promise<void>((listening) => server.listen(0, "127.0.0.1", listening));
+  origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+
+/** The file an address names under the base path, or undefined when there is none (GitHub Pages then sends 404.html). */
+function siteFileFor(url: string): string | undefined {
+  const path = decodeURIComponent(url.split("?")[0] ?? "/");
+  if (!path.startsWith(`${BASE}/`)) {
+    return undefined;
+  }
+  const relative = path.slice(BASE.length);
+  const requested = normalize(join(SITE_DIRECTORY, relative === "/" ? "index.html" : relative));
+  const isFile =
+    requested.startsWith(SITE_DIRECTORY + sep) && existsSync(requested) && statSync(requested).isFile();
+  return isFile ? requested : undefined;
+}
+
+test.afterAll(() => new Promise<void>((closed) => server.close(() => closed())));
+
+test("a visitor lands in the committed round and can judge and send it, all in the tab", async ({ page }) => {
+  const pageErrors = collectPageErrors(page);
+
+  await test.step("the front door opens the round's contact sheet", async () => {
+    await page.goto(`${origin}${BASE}/`);
+    await expect(page).toHaveURL(new RegExp(`${BASE}/w/launch-poster/r/01$`));
+    await expect(page.getByRole("button", { name: /^Open V-/ })).toHaveCount(5);
+    await expect(page.getByText("LIVE DEMO")).toBeVisible();
+    await expect(page.getByText(/five unrelated directions/)).toBeVisible();
+  });
+
+  await test.step("every variant image loads", async () => {
+    const broken = await page.evaluate(() =>
+      [...document.images]
+        .filter((image) => !image.complete || image.naturalWidth === 0)
+        .map((image) => image.src),
+    );
+    expect(broken).toEqual([]);
+  });
+
+  await test.step("marking and rating a region works with no server", async () => {
+    await page.getByRole("button", { name: "Open V-04" }).click();
+    await markRegionAndRate(page, { category: "Colour", stars: 5, from: [0.2, 0.2], to: [0.7, 0.6] });
+    await expect(page.getByRole("status").filter({ hasText: "SAVED" })).toBeVisible();
+  });
+
+  await test.step("a deep link survives a reload, which starts the tab's session again", async () => {
+    const address = page.url();
+    expect(address).toContain(`${BASE}/w/launch-poster/r/01/v/`);
+    await page.reload();
+    await expect(page).toHaveURL(address);
+    await expect(page.getByRole("button", { name: "◆ Marking" })).toBeVisible();
+  });
+
+  await test.step("the round can be sent, and stays sent while the tab is open", async () => {
+    await page.getByRole("button", { name: "Send to agent" }).click();
+    await page.getByRole("button", { name: "Send to agent" }).click();
+    await expect(page.getByText(/R1 is with the agent/)).toBeVisible();
+  });
+
+  // The 404 that carries a deep link is how GitHub Pages serves it; the browser reports it as a failed load.
+  expect(pageErrors.filter((message) => !message.includes("404"))).toEqual([]);
+});

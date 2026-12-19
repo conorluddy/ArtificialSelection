@@ -56,3 +56,24 @@
 .saveFailed {
   color: var(--sel-signal-negative, var(--sel-text-primary));
 }
+
+.siteNotice {
+  margin: 0;
+  padding: 8px 14px;
+  border: 1px solid var(--sel-line-panel);
+  border-radius: 3px;
+  color: var(--sel-text-secondary);
+  font-size: var(--sel-font-size-hint);
+}
+
+.siteNotice a {
+  color: var(--sel-text-primary);
+}
+
+.siteNoticeLabel {
+  margin-right: 12px;
+  font-family: var(--font-sel-mono);
+  font-size: var(--sel-font-size-label);
+  letter-spacing: var(--sel-tracking-label);
+  color: var(--sel-text-tertiary);
+}

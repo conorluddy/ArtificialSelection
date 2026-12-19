@@ -1,0 +1,20 @@
+{
+  "schema_version": "1.0.0",
+  "id": "v04",
+  "number": 4,
+  "image": "variants/v04.png",
+  "tool": "svg + rsvg-convert",
+  "settings": {
+    "direction": "lineage diagram",
+    "type": "Georgia / Menlo",
+    "palette": [
+      "#12343b",
+      "#7fb3bd",
+      "#f6c945"
+    ],
+    "motif": "six rounds narrowing to one, chosen line in yellow"
+  },
+  "seed": 9,
+  "responds_to": [],
+  "created_at": "2026-12-19T23:22:07.065Z"
+}

@@ -1,5 +1,6 @@
 import { StatusMessage } from "@ui";
 import { useEffect } from "react";
+import { fromAddress } from "./routing/basePath";
 import type { Route } from "./routing/route.types";
 import { type Navigate, useRoute } from "./routing/useRoute";
 import { CategorySettingsScreen } from "./screens/categories/CategorySettingsScreen";
@@ -12,6 +13,7 @@ import { MarkedDetailsScreen } from "./screens/markedDetails/MarkedDetailsScreen
 import { SendToAgentScreen } from "./screens/send/SendToAgentScreen";
 import { SessionScreen } from "./screens/session/SessionScreen";
 import { SessionServicesProvider } from "./services/StudioServices";
+import { LANDING_SESSION_ID } from "./session/defaultSessionClient";
 import { ScreenFrame } from "./shell/ScreenFrame";
 import { SessionFaultView } from "./shell/SessionFaultView";
 import { ThemeProvider } from "./theme/ThemeContext";
@@ -57,11 +59,18 @@ export function App() {
 /** The demo session that `pnpm dev` serves from the contract fixture. */
 const DEMO_SESSION_ID = "demo";
 
-/** `/?session=s` opens session s; `?demo` opens the dev fixture. Both move to the session's page. */
+/**
+ * `/?session=s` opens session s; `?demo` opens the dev fixture. Both move to the session's page. On the project
+ * site a visitor who arrives at the front door is taken straight into its session; home stays reachable from there.
+ */
 function useSessionParameter(navigate: Navigate) {
   useEffect(() => {
     const parameters = new URLSearchParams(window.location.search);
-    const sessionId = parameters.get("session") ?? (parameters.has("demo") ? DEMO_SESSION_ID : null);
+    const isFrontDoor = fromAddress(window.location.pathname) === "/";
+    const sessionId =
+      parameters.get("session") ??
+      (parameters.has("demo") ? DEMO_SESSION_ID : null) ??
+      (isFrontDoor ? (LANDING_SESSION_ID ?? null) : null);
     if (sessionId) {
       navigate({ name: "session", workspaceId: sessionId }, { replace: true });
     }

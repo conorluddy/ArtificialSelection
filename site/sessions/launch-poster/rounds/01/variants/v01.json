@@ -1,0 +1,20 @@
+{
+  "schema_version": "1.0.0",
+  "id": "v01",
+  "number": 1,
+  "image": "variants/v01.png",
+  "tool": "svg + rsvg-convert",
+  "settings": {
+    "direction": "field notebook",
+    "type": "Didot / Georgia italic",
+    "palette": [
+      "#efe6d2",
+      "#2b2620",
+      "#b3371f"
+    ],
+    "motif": "branching tree, one surviving line in red"
+  },
+  "seed": 11,
+  "responds_to": [],
+  "created_at": "2026-12-19T23:22:01.482Z"
+}

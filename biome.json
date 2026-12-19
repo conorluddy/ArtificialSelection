@@ -10,6 +10,7 @@
       "app/**",
       "e2e/**",
       "scripts/tokens/**",
+      "scripts/*.ts",
       "*.json",
       "*.ts",
       "!app/ui/tokens.css",

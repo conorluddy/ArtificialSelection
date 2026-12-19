@@ -4,6 +4,8 @@ A local MCP server where a person and an agent iterate on static designs (poster
 
 It renders nothing itself and never calls a model. It is the review surface and the bookkeeping between the two.
 
+**Try the review page:** https://conorluddy.github.io/artificialselection/ is the page itself, showing a real first round an agent rendered through this package. Marks and ratings there stay in your browser tab.
+
 Status: 0.1.0.
 
 ## Install
@@ -101,6 +103,7 @@ pnpm install
 pnpm verify     # Biome, TypeScript, unit tests, build
 pnpm e2e        # builds, then a scripted agent and a real browser take a session through two rounds over MCP
 pnpm dev        # the review page on Vite against a temporary copy of the demo session: open /?demo
+pnpm build:pages  # the project site: the review page with no server, over the session in site/sessions/
 ```
 
 `pnpm e2e` needs Playwright's Chromium once: `pnpm exec playwright install chromium`.
@@ -112,7 +115,8 @@ src/mcp/       the seven tools and the guidance text, a thin adapter over src/se
 src/bin.ts     the one process: MCP over stdio plus the HTTP server
 app/           the React review page (Vite), with its ui/ components and tokens
 fixtures/      a two-round demo session (round 1 judged, round 2 ready)
-e2e/           the two-round journey
+site/          the session folder the project site shows
+e2e/           the two-round journey, and the project site served as GitHub Pages serves it
 docs/          PRD-0001 and the ADRs; `node scripts/whatwhy.mjs status`
 ```
 
