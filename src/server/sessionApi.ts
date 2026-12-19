@@ -1,0 +1,277 @@
+import { existsSync, type FSWatcher, readFileSync, realpathSync, statSync, watch } from "node:fs";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { extname, join, sep } from "node:path";
+import { API_PREFIX, WRITE_HEADER } from "../product.js";
+import { ROUND_DIRECTORY_PATTERN, SESSION_ID_PATTERN, SESSION_PATHS } from "../session/contract.js";
+import { describeRound, describeSession, listSessions } from "../session/describeSession.js";
+import { judgeRound, putJudgments, type RoundLocation } from "../session/judgmentWrites.js";
+import { roundRecordSchema } from "../session/records.js";
+import type { StudioError } from "../session/result.js";
+import { readJson } from "../session/sessionFiles.js";
+import { type StudioContext, sessionDirectoryFor } from "../session/sessionOperations.js";
+
+// The session endpoints the review page uses: read the session folder, stream changes, record the person's
+// judgments. The agent writes variants through the MCP tools; this side only reads them and writes
+// judgments.json and round.json.
+//
+//   GET  /__selection/sessions                                    every session, newest first
+//   GET  /__selection/sessions/:session                           brief, references, rounds, issues
+//   GET  /__selection/sessions/:session/events                    server-sent `change` events
+//   GET  /__selection/sessions/:session/references/:file          a reference image
+//   GET  /__selection/sessions/:session/rounds/:NN                round, variants, judgments
+//   GET  /__selection/sessions/:session/rounds/:NN/variants/:file a variant image
+//   PUT  /__selection/sessions/:session/rounds/:NN/judgments      replace the round's judgments
+//   POST /__selection/sessions/:session/rounds/:NN/judge          send the round to the agent
+
+// === CONSTANTS ===
+
+const MAX_BODY_BYTES = 5 * 1024 * 1024;
+const SSE_DEBOUNCE_MS = 150;
+const IMAGE_TYPES: Record<string, string> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".svg": "image/svg+xml",
+};
+const SAFE_FILE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+const SESSIONS_SEGMENT = "sessions";
+
+// === PUBLIC API ===
+
+/** Handles /__selection/sessions and everything under it. Returns false when the path is not a session path. */
+export function handleSessionRequest(
+  context: StudioContext,
+  request: IncomingMessage,
+  response: ServerResponse,
+  path: string,
+): boolean {
+  const segments = path.split("/").filter(Boolean);
+  if (`/${segments[0]}` !== API_PREFIX || segments[1] !== SESSIONS_SEGMENT) {
+    return false;
+  }
+  const exchange: Exchange = { context, request, response, method: request.method ?? "GET" };
+  const [, , session, ...rest] = segments;
+  if (session === undefined) {
+    listAllSessions(exchange);
+  } else {
+    routeSession(exchange, session, rest);
+  }
+  return true;
+}
+
+// === ROUTING ===
+
+interface Exchange {
+  context: StudioContext;
+  request: IncomingMessage;
+  response: ServerResponse;
+  method: string;
+}
+
+function listAllSessions(exchange: Exchange) {
+  if (exchange.method !== "GET") {
+    return sendProblem(exchange, 405, "METHOD_NOT_ALLOWED", "Use GET.");
+  }
+  sendJson(exchange, 200, { sessions: listSessions(exchange.context.rootDirectory) });
+}
+
+function routeSession(exchange: Exchange, session: string, rest: string[]) {
+  if (!SESSION_ID_PATTERN.test(session)) {
+    return sendProblem(exchange, 400, "INVALID_ARGUMENT", "Invalid session name.");
+  }
+  const directory = sessionDirectoryFor(exchange.context.rootDirectory, session);
+  if (!existsSync(join(directory, SESSION_PATHS.brief))) {
+    return sendProblem(
+      exchange,
+      404,
+      "STUDIO_BRIEF_MISSING",
+      `No session ${session} here. Ask the agent to open it.`,
+    );
+  }
+  const [area, name, ...tail] = rest;
+  const isGet = exchange.method === "GET";
+  if (area === undefined && isGet) {
+    return sendJson(exchange, 200, describeSession(directory));
+  }
+  if (area === "events" && name === undefined && isGet) {
+    return streamEvents(exchange, directory, session);
+  }
+  if (area === SESSION_PATHS.references && name !== undefined && tail.length === 0 && isGet) {
+    return serveImage(exchange, directory, [SESSION_PATHS.references, name]);
+  }
+  if (area === SESSION_PATHS.rounds && name !== undefined && ROUND_DIRECTORY_PATTERN.test(name)) {
+    return routeRound(exchange, directory, name, tail);
+  }
+  sendProblem(exchange, 404, "NOT_FOUND", "Unknown session path.");
+}
+
+function routeRound(exchange: Exchange, sessionDirectory: string, roundName: string, tail: string[]) {
+  const roundDirectory = join(sessionDirectory, SESSION_PATHS.rounds, roundName);
+  const round = roundRecordSchema.safeParse(readJson(join(roundDirectory, SESSION_PATHS.roundFile)));
+  if (!round.success) {
+    return sendProblem(
+      exchange,
+      404,
+      "STUDIO_ROUND_MISSING",
+      `Round ${roundName} is missing or its round.json is damaged.`,
+    );
+  }
+  const location: RoundLocation = { sessionDirectory, roundDirectory, round: round.data };
+  const [action, file, ...extra] = tail;
+  const isGet = exchange.method === "GET";
+  if (action === undefined && isGet) {
+    return sendJson(exchange, 200, describeRound(roundDirectory, round.data));
+  }
+  if (action === SESSION_PATHS.variants && file !== undefined && extra.length === 0 && isGet) {
+    return serveImage(exchange, sessionDirectory, [
+      SESSION_PATHS.rounds,
+      roundName,
+      SESSION_PATHS.variants,
+      file,
+    ]);
+  }
+  if ((action === "judgments" || action === "judge") && file === undefined) {
+    return routeWrite(exchange, location, action);
+  }
+  sendProblem(exchange, 404, "NOT_FOUND", "Unknown session path.");
+}
+
+function routeWrite(exchange: Exchange, location: RoundLocation, action: "judgments" | "judge") {
+  const expectedMethod = action === "judgments" ? "PUT" : "POST";
+  if (exchange.method !== expectedMethod) {
+    return sendProblem(exchange, 405, "METHOD_NOT_ALLOWED", `Use ${expectedMethod}.`);
+  }
+  if (exchange.request.headers[WRITE_HEADER] !== "1") {
+    return sendProblem(exchange, 403, "FORBIDDEN", `Missing ${WRITE_HEADER}: 1 header.`);
+  }
+  readBody(exchange.request, (body) => {
+    if (body === undefined) {
+      return sendProblem(exchange, 413, "INVALID_ARGUMENT", "Request body too large.");
+    }
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(body);
+    } catch {
+      return sendProblem(exchange, 400, "INVALID_ARGUMENT", "The body must be JSON.");
+    }
+    if (action === "judgments") {
+      const saved = putJudgments(location, parsed);
+      return saved.ok
+        ? sendJson(exchange, 200, { judgments: saved.value })
+        : sendError(exchange, saved.error);
+    }
+    sendJudged(exchange, location, parsed);
+  });
+}
+
+function sendJudged(exchange: Exchange, location: RoundLocation, body: unknown) {
+  const note = body && typeof body === "object" && "person_note" in body ? body.person_note : null;
+  if (note !== null && note !== undefined && typeof note !== "string") {
+    return sendProblem(exchange, 400, "INVALID_ARGUMENT", "person_note must be a string or null.");
+  }
+  const judged = judgeRound(location, note ?? null, exchange.context.now());
+  if (judged.ok) {
+    sendJson(exchange, 200, judged.value);
+  } else {
+    sendError(exchange, judged.error);
+  }
+}
+
+// === FILES AND EVENTS ===
+
+/** Serves one image from the session. Each segment is checked by name and the real path must stay inside the session. */
+function serveImage(exchange: Exchange, sessionDirectory: string, segments: string[]) {
+  const fileName = segments.at(-1) ?? "";
+  const isSafe =
+    segments.every((segment) => segment !== ".." && !segment.includes("/") && !segment.includes("\\")) &&
+    SAFE_FILE_NAME.test(fileName);
+  const type = IMAGE_TYPES[extname(fileName).toLowerCase()];
+  const notFound = () => sendProblem(exchange, 404, "NOT_FOUND", "Not an image in this session.");
+  if (!isSafe || !type) {
+    return notFound();
+  }
+  try {
+    const real = realpathSync(join(sessionDirectory, ...segments));
+    const root = realpathSync(sessionDirectory);
+    if (!real.startsWith(root + sep) || !statSync(real).isFile()) {
+      return notFound();
+    }
+    exchange.response.writeHead(200, { "content-type": type, "cache-control": "no-store" });
+    exchange.response.end(readFileSync(real));
+  } catch {
+    notFound();
+  }
+}
+
+/** Server-sent events: one `change` event per burst of file changes under the session folder. */
+function streamEvents(exchange: Exchange, directory: string, session: string): void {
+  const { request, response } = exchange;
+  const send = (event: string, data: unknown) =>
+    response.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  response.writeHead(200, {
+    "content-type": "text/event-stream",
+    "cache-control": "no-store",
+    connection: "keep-alive",
+  });
+  send("open", { session });
+  let timer: NodeJS.Timeout | undefined;
+  let watcher: FSWatcher | undefined;
+  try {
+    watcher = watch(directory, { recursive: true }, () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => send("change", { session }), SSE_DEBOUNCE_MS);
+    });
+  } catch {
+    send("error", {
+      code: "STUDIO_WATCH_FAILED",
+      message: "Could not watch the session folder; reload to refresh.",
+      retryable: true,
+    });
+  }
+  request.on("close", () => {
+    clearTimeout(timer);
+    watcher?.close();
+  });
+}
+
+function readBody(request: IncomingMessage, done: (body: string | undefined) => void): void {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  let isTooLarge = false;
+  request.on("data", (chunk: Buffer) => {
+    size += chunk.length;
+    if (size > MAX_BODY_BYTES) {
+      isTooLarge = true;
+    } else {
+      chunks.push(chunk);
+    }
+  });
+  request.on("end", () => done(isTooLarge ? undefined : Buffer.concat(chunks).toString("utf8")));
+}
+
+// === RESPONSES ===
+
+const CONFLICT_CODES = new Set(["STUDIO_JUDGMENTS_LOCKED", "STUDIO_ROUND_TRANSITION"]);
+
+function sendJson(exchange: Exchange, status: number, body: unknown): void {
+  exchange.response.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
+  exchange.response.end(JSON.stringify(body));
+}
+
+function sendProblem(
+  exchange: Exchange,
+  status: number,
+  code: string,
+  message: string,
+  retryable = false,
+): void {
+  sendJson(exchange, status, { error: { code, message, retryable } });
+}
+
+/** A refused write: 409 when the round's state forbids it, 422 when the session's rules do, otherwise 400. */
+function sendError(exchange: Exchange, error: StudioError): void {
+  const { issues, ...problem } = error;
+  const status = CONFLICT_CODES.has(error.code) ? 409 : issues ? 422 : 400;
+  sendJson(exchange, status, issues ? { error: problem, issues } : { error: problem });
+}

@@ -1,0 +1,227 @@
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { API_PREFIX, WRITE_HEADER } from "../product.js";
+import { createTemporaryRoot, DEMO_FIXTURE_DIRECTORY } from "../session/testing.js";
+import { startHttpServer } from "./httpServer.js";
+
+const appDirectory = mkdtempSync(join(tmpdir(), "selection-app-"));
+writeFileSync(join(appDirectory, "index.html"), "<div id=root></div>");
+const root = createTemporaryRoot();
+cpSync(DEMO_FIXTURE_DIRECTORY, join(root, "selection", "demo"), { recursive: true });
+const sessionBase = `${API_PREFIX}/sessions/demo`;
+const writeHeaders = { [WRITE_HEADER]: "1", "content-type": "application/json" };
+let origin = "";
+let close = async () => {};
+
+beforeAll(async () => {
+  const started = await startHttpServer({
+    appDirectory,
+    context: { rootDirectory: root, now: () => new Date("2026-12-02T12:00:00.000Z") },
+    preferredPort: 0,
+  });
+  if (!started.ok) {
+    throw new Error(started.error.message);
+  }
+  origin = started.value.origin;
+  close = started.value.close;
+});
+afterAll(() => close());
+
+const get = (path: string) => fetch(origin + path);
+const judgmentsPath = (round: string) => join(root, "selection/demo/rounds", round, "judgments.json");
+const readJudgments = (round: string) => JSON.parse(readFileSync(judgmentsPath(round), "utf8"));
+
+describe("session read endpoints", () => {
+  test("reports the sessions root the server was started for", async () => {
+    expect(await (await get(`${API_PREFIX}/info`)).json()).toEqual({ app: "artificialselection", root });
+  });
+
+  test("GET sessions lists each session with its latest round, newest first", async () => {
+    cpSync(DEMO_FIXTURE_DIRECTORY, join(root, "selection", "newer"), { recursive: true });
+    const briefPath = join(root, "selection/newer/brief.json");
+    const brief = JSON.parse(readFileSync(briefPath, "utf8"));
+    writeFileSync(
+      briefPath,
+      JSON.stringify({ ...brief, title: "Newer study", created_at: "2030-01-01T00:00:00.000Z" }),
+    );
+    mkdirSync(join(root, "selection", "no-brief"), { recursive: true });
+    const body = await (await get(`${API_PREFIX}/sessions`)).json();
+    expect(body.sessions.map((entry: { session: string }) => entry.session)).toEqual(["newer", "demo"]);
+    expect(body.sessions[1]).toMatchObject({
+      title: "Poster study",
+      rounds: 2,
+      latest_round: "02",
+      latest_round_status: "ready",
+    });
+    expect(typeof body.sessions[1].updated_at).toBe("string");
+  });
+
+  test("GET session returns brief, references, rounds and no issues for a valid folder", async () => {
+    const body = await (await get(sessionBase)).json();
+    expect(body.brief.title).toBe("Poster study");
+    expect(body.references.references.length).toBeGreaterThan(0);
+    expect(body.rounds.map((round: { number: number }) => round.number)).toEqual([1, 2]);
+    expect(body.issues).toEqual([]);
+  });
+
+  test("GET session on a damaged folder says what is wrong, where, and how to fix it", async () => {
+    cpSync(DEMO_FIXTURE_DIRECTORY, join(root, "selection", "damaged"), { recursive: true });
+    writeFileSync(join(root, "selection/damaged/rounds/02/round.json"), "{ not json");
+    const response = await get(`${API_PREFIX}/sessions/damaged`);
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.rounds.map((round: { number: number }) => round.number)).toEqual([1]);
+    expect(body.issues).toContainEqual(
+      expect.objectContaining({
+        code: "STUDIO_SCHEMA_INVALID",
+        file: "rounds/02/round.json",
+        suggestion: expect.any(String),
+      }),
+    );
+  });
+
+  test("GET round returns the round, its variants and judgments", async () => {
+    const body = await (await get(`${sessionBase}/rounds/02`)).json();
+    expect(body.round.status).toBe("ready");
+    expect(body.variants.map((variant: { id: string }) => variant.id)).toEqual(["v01", "v02"]);
+    expect(body.judgments.round).toBe(2);
+  });
+
+  test("serves variant images and reference files", async () => {
+    const image = await get(`${sessionBase}/rounds/02/variants/v01.png`);
+    expect(image.status).toBe(200);
+    expect(image.headers.get("content-type")).toBe("image/png");
+    expect((await get(`${sessionBase}/references/palette-swatch.png`)).status).toBe(200);
+  });
+
+  test("unknown sessions, rounds and paths are structured 404s", async () => {
+    expect(await (await get(`${API_PREFIX}/sessions/missing`)).json()).toMatchObject({
+      error: { code: "STUDIO_BRIEF_MISSING", retryable: false },
+    });
+    expect((await get(`${sessionBase}/rounds/09`)).status).toBe(404);
+    const unknown = await get(`${API_PREFIX}/nothing`);
+    expect(unknown.status).toBe(404);
+    expect(await unknown.json()).toMatchObject({ error: { code: "NOT_FOUND" } });
+  });
+
+  test("refuses path traversal and non-image files", async () => {
+    expect((await get(`${sessionBase}/references/..%2Fbrief.json`)).status).toBe(404);
+    expect((await get(`${sessionBase}/rounds/02/variants/v01.json`)).status).toBe(404);
+    expect((await get(`${sessionBase}/rounds/..%2F..%2F02/variants/v01.png`)).status).toBe(404);
+    expect((await get(`${API_PREFIX}/sessions/..%2F..`)).status).toBe(400);
+  });
+
+  test("does not follow a symlink out of the session", async () => {
+    writeFileSync(join(root, "outside.png"), "x");
+    symlinkSync(join(root, "outside.png"), join(root, "selection/demo/references/escape.png"));
+    expect((await get(`${sessionBase}/references/escape.png`)).status).toBe(404);
+  });
+});
+
+describe("judgments and judge endpoints", () => {
+  const put = (round: string, body: unknown, headers: Record<string, string> = writeHeaders) =>
+    fetch(`${origin}${sessionBase}/rounds/${round}/judgments`, {
+      method: "PUT",
+      headers,
+      body: JSON.stringify(body),
+    });
+  const judge = (body: string, headers: Record<string, string> = writeHeaders) =>
+    fetch(`${origin}${sessionBase}/rounds/02/judge`, { method: "POST", headers, body });
+  const region = {
+    id: "m1",
+    variant_id: "v01",
+    number: 1,
+    rect: { x_px: 10, y_px: 10, width_px: 50, height_px: 40 },
+    element_label: null,
+    created_at: "2026-12-02T10:00:00.000Z",
+  };
+
+  test("PUT needs the write header", async () => {
+    expect((await put("02", readJudgments("02"), {})).status).toBe(403);
+  });
+
+  test("PUT refuses a judged round with 409 and a structured error", async () => {
+    const response = await put("01", readJudgments("01"));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      error: { code: "STUDIO_JUDGMENTS_LOCKED", retryable: false },
+    });
+  });
+
+  test("PUT rejects judgments that break a session rule and leaves the file unchanged", async () => {
+    const before = readFileSync(judgmentsPath("02"), "utf8");
+    const response = await put("02", {
+      ...readJudgments("02"),
+      regions: [{ ...region, variant_id: "ghost" }],
+    });
+    expect(response.status).toBe(422);
+    const body = await response.json();
+    expect(body.error.code).toBe("STUDIO_JUDGMENTS_REFERENCE");
+    expect(body.issues).toHaveLength(1);
+    expect(readFileSync(judgmentsPath("02"), "utf8")).toBe(before);
+  });
+
+  test("PUT rejects a malformed document and a body that is not JSON", async () => {
+    const before = readFileSync(judgmentsPath("02"), "utf8");
+    expect((await put("02", { ...readJudgments("02"), regions: "none" })).status).toBe(400);
+    const notJson = await fetch(`${origin}${sessionBase}/rounds/02/judgments`, {
+      method: "PUT",
+      headers: writeHeaders,
+      body: "{",
+    });
+    expect(notJson.status).toBe(400);
+    expect(readFileSync(judgmentsPath("02"), "utf8")).toBe(before);
+  });
+
+  test("PUT stores valid judgments, then judge locks the round", async () => {
+    const judgment = {
+      id: "j1",
+      region_id: "m1",
+      rating: 4,
+      note: "Good",
+      category: null,
+      created_at: "2026-12-02T10:00:00.000Z",
+      updated_at: "2026-12-02T10:00:00.000Z",
+    };
+    const saved = await put("02", { ...readJudgments("02"), regions: [region], judgments: [judgment] });
+    expect(saved.status).toBe(200);
+    expect(readJudgments("02").judgments).toHaveLength(1);
+
+    expect((await judge("{}", {})).status).toBe(403);
+    const judged = await judge(JSON.stringify({ person_note: "Go on." }));
+    expect(judged.status).toBe(200);
+    expect((await judged.json()).round).toMatchObject({
+      status: "judged",
+      person_note: "Go on.",
+      judged_at: "2026-12-02T12:00:00.000Z",
+    });
+    expect(readJudgments("02").locked).toBe(true);
+
+    expect((await judge("{}")).status).toBe(409);
+    expect((await put("02", readJudgments("02"))).status).toBe(409);
+  });
+});
+
+describe("events", () => {
+  test("pushes a change event when the session folder changes", async () => {
+    const controller = new AbortController();
+    const response = await fetch(`${origin}${sessionBase}/events`, { signal: controller.signal });
+    expect(response.headers.get("content-type")).toBe("text/event-stream");
+    const reader = response.body?.getReader();
+    const decoder = new TextDecoder();
+    let received = "";
+    setTimeout(() => writeFileSync(join(root, "selection/demo/rounds/02/touch.txt"), "x"), 200);
+    while (reader && !received.includes("event: change")) {
+      const chunk = await reader.read();
+      if (chunk.done) {
+        break;
+      }
+      received += decoder.decode(chunk.value);
+    }
+    controller.abort();
+    expect(received).toContain("event: open");
+    expect(received).toContain("event: change");
+  });
+});
