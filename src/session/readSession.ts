@@ -107,7 +107,9 @@ function readDocument<Schema extends z.ZodType>(
   try {
     document = JSON.parse(readFileSync(path, "utf8"));
   } catch (error) {
-    issues.push(schemaIssue(file, "", `not valid JSON: ${error instanceof Error ? error.message : error}`));
+    issues.push(
+      schemaIssue(file, "", `The file is not valid JSON: ${error instanceof Error ? error.message : error}`),
+    );
     return undefined;
   }
   const parsed = schema.safeParse(document);
@@ -133,7 +135,7 @@ function hashReferenceFiles(directory: string): Map<string, string> {
 function schemaIssue(file: string, path: string, message: string): SessionIssue {
   return {
     code: "STUDIO_SCHEMA_INVALID",
-    message: `${file}${path} ${message}`,
+    message,
     retryable: false,
     file,
     path,

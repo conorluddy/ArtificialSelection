@@ -44,7 +44,14 @@ const MIME_TYPES: Record<string, string> = {
 /** Starts listening and resolves with the real port. */
 export async function startHttpServer(options: HttpServerOptions): Promise<Result<RunningHttpServer>> {
   let port = 0;
-  const server = createServer((request, response) => handleRequest(options, () => port, request, response));
+  const server = createServer((request, response) => {
+    try {
+      handleRequest(options, () => port, request, response);
+    } catch (error) {
+      // A session folder in a state nothing anticipated must not take the agent's MCP connection down with it.
+      answerUnexpectedError(response, error);
+    }
+  });
   try {
     port = await listen(server, options.preferredPort);
   } catch (error) {
@@ -79,6 +86,14 @@ async function listen(server: Server, preferredPort: number): Promise<number> {
     }
     throw error;
   }
+}
+
+function answerUnexpectedError(response: ServerResponse, error: unknown): void {
+  const message = `The review page server hit an unexpected error: ${error instanceof Error ? error.message : error}. Reload the page; if it persists, check the session folder's files.`;
+  if (!response.headersSent) {
+    response.writeHead(500, { "content-type": "application/json", "cache-control": "no-store" });
+  }
+  response.end(JSON.stringify({ error: { code: "STUDIO_SERVER_ERROR", message, retryable: true } }));
 }
 
 function listenOn(server: Server, port: number): Promise<number> {

@@ -4,7 +4,12 @@
 
 **Artificial Selection** (`artificialselection`): a local MCP server where a person and an agent iterate on static designs in rounds; the agent renders variants, the person marks, rates and notes them on a review page, and the agent reads those judgments.
 
-<!-- Add the stack, where the code lives and how to test it. Keep this section under 15 lines. -->
+- **Stack**: Node 22+, pnpm, TypeScript (strict, no `any`), Zod 4, the MCP TypeScript SDK v2, React 18 + Vite, Vitest, Playwright, Biome.
+- **Layout**: `src/session` (the folder contract and every operation on it; imports nothing from the other two), `src/server` (HTTP on 127.0.0.1), `src/mcp` (tools and guidance text), `src/bin.ts` (the process), `app/` (the review page and its `ui/` components), `fixtures/demo-session`, `e2e/`.
+- **Test**: `pnpm verify` (Biome, tsc, unit tests, build), then `pnpm e2e` (two rounds over MCP in a real browser). Tests sit beside the code; `src/**/testing.ts` holds helpers.
+- **Rules of the contract**: every write validates the whole session and restores the files if it broke a rule. Errors are `{ code, message, retryable }` with a message that says what to do next. stdout belongs to MCP: log to stderr.
+- **Names**: the product's names are in `src/product.ts`. Session folders are `<root>/selection/<session>/`. Error codes keep the `STUDIO_` prefix.
+- README.md has install lines, the tool list and what was found about host timeouts.
 
 <!-- whatwhy:begin (managed by `whatwhy upgrade`; edits between the markers are overwritten) -->
 

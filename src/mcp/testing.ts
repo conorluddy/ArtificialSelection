@@ -23,21 +23,22 @@ export interface ScriptedAgent {
   close: () => Promise<void>;
 }
 
-/** Starts the server the way a host does and connects to it. `root` omitted leaves the server to use its working directory. */
+/**
+ * Starts the server the way a host does and connects to it. `root` omitted leaves the server to use its working
+ * directory. `built` runs the packaged bin (dist/bin.js) instead of the source.
+ */
 export async function connectAgent(options: {
   root?: string;
   workingDirectory?: string;
   port?: number;
+  built?: boolean;
 }): Promise<ScriptedAgent> {
+  const entry = options.built
+    ? [resolve(REPOSITORY_ROOT, "dist/bin.js")]
+    : [resolve(REPOSITORY_ROOT, "node_modules/tsx/dist/cli.mjs"), resolve(REPOSITORY_ROOT, "src/bin.ts")];
   const transport = new StdioClientTransport({
     command: process.execPath,
-    args: [
-      resolve(REPOSITORY_ROOT, "node_modules/tsx/dist/cli.mjs"),
-      resolve(REPOSITORY_ROOT, "src/bin.ts"),
-      ...(options.root ? ["--root", options.root] : []),
-      "--port",
-      String(options.port ?? 0),
-    ],
+    args: [...entry, ...(options.root ? ["--root", options.root] : []), "--port", String(options.port ?? 0)],
     cwd: options.workingDirectory ?? REPOSITORY_ROOT,
     stderr: "ignore",
   });
