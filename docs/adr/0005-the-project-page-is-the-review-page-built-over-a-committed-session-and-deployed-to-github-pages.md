@@ -1,7 +1,7 @@
 ---
 id: ADR-0005
 title: The project page is the review page built over a committed session and deployed to GitHub Pages
-status: proposed
+status: accepted
 date: "2026-12-19"
 prd: PRD-0001
 ---

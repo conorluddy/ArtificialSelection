@@ -4,3 +4,5 @@
 | ID | Title | Status | Date |
 | --- | --- | --- | --- |
 | [PRD-0001](0001-artificial-selection-a-review-surface-between-a-person-and-an-agent-as-an-mcp-server.md) | Artificial Selection: a review surface between a person and an agent, as an MCP server | draft | 2026-12-19 |
+| [PRD-0002](0002-get-feedback-shows-the-agent-what-was-marked.md) | get_feedback shows the agent what was marked | draft | 2026-12-21 |
+| [PRD-0003](0003-the-category-list-lives-in-the-session-folder.md) | The category list lives in the session folder | draft | 2026-12-21 |
