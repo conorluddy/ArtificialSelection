@@ -45,6 +45,7 @@ A person iterating on a static design (a poster, a card, a title still) with an 
 12. If the sessions root is not a usable directory, then the server MUST still start, and every tool MUST answer with an error that says how to set the root.
 13. If the preferred port is taken, then the server MUST listen on a free one and report the real URL.
 14. The published package MUST contain the built review page, so that `npx` runs it with no build step.
+15. The result of `start_round` MUST tell the agent how to make variants reproducible and legible (fonts it can name, text measured to fit, the source kept, assets accounted for) and MUST NOT name a rendering tool.
 
 ## Success criteria
 

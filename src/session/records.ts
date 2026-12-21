@@ -123,7 +123,7 @@ const variantProvenance = {
     .string()
     .min(1)
     .max(120)
-    .describe("A label for whatever rendered the image, e.g. svg, satori, imagemagick."),
+    .describe("The program or library that rendered the image, with its version."),
   settings: z
     .record(z.string(), z.json())
     .describe("Whatever is needed to remake it: fonts, palette, layout parameters."),
