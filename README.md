@@ -9,7 +9,7 @@ It renders nothing itself and never calls a model. It is the review surface and 
 
 **Try the review page:** https://conorluddy.github.io/artificialselection/ is the page itself, showing a real first round an agent rendered through this package. Marks and ratings there stay in your browser tab.
 
-Status: 0.1.0.
+Status: 0.1.1.
 
 ## Install
 
@@ -67,7 +67,7 @@ The review page prefers port 5274 (`--port` or `ARTIFICIAL_SELECTION_PORT` to ch
 
 Errors are `{ code, message, retryable }`, and the message says what to do next.
 
-There is no skill. The procedure reaches the agent where it is needed: the loop in the server's instructions, round-size guidance and pre-ready checks in the result of `start_round`, and the rules for turning judgments into the next round in the result of `get_feedback`. The text is in `src/mcp/guidance.ts`.
+There is no skill. The procedure reaches the agent where it is needed: the loop in the server's instructions, round-size guidance and pre-ready checks in the result of `start_round`, and the rules for turning judgments into the next round in the result of `get_feedback`. The `start_round` guidance also covers how to make variants that can be remade and read (named fonts, measured text, kept source, accounted-for assets); it describes method and leaves the choice of renderer to the agent. The text is in `src/mcp/guidance.ts`.
 
 ## The session folder
 

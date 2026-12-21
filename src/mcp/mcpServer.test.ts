@@ -13,6 +13,10 @@ const BRIEF = {
   max_variants: 4,
 };
 
+// Renderers the agent might reach for. None may be named in anything the agent reads: it is told method, not tools.
+const RENDERER_NAMES =
+  /\b(svg|satori|typst|canvaskit|skia|playwright|puppeteer|chromium|plutobook|resvg|rsvg|inkscape|sharp|jimp|imagemagick|magick|libvips|vips|g'?mic|rough\.?js|p5|fontsource|opentype|harfbuzz|fonttools|cairo|pillow|ffmpeg|blender|figma|photoshop)\b/i;
+
 const root = createTemporaryRoot();
 let agent: ScriptedAgent;
 
@@ -54,6 +58,16 @@ describe("what the agent is told", () => {
     expect(addVariant?.inputSchema.required).toEqual(
       expect.arrayContaining(["image_path", "tool", "session"]),
     );
+  });
+
+  test("nothing the agent reads before rendering names a rendering tool", async () => {
+    const { tools } = await agent.client.listTools();
+    expect(agent.client.getInstructions()).not.toMatch(RENDERER_NAMES);
+    for (const tool of tools) {
+      expect(`${tool.description} ${JSON.stringify(tool.inputSchema)}`, tool.name).not.toMatch(
+        RENDERER_NAMES,
+      );
+    }
   });
 });
 
@@ -131,6 +145,12 @@ describe("a session over MCP", () => {
     });
     expect(started.guidance).toMatch(/go wide/);
     expect(started.guidance).toMatch(/full size/);
+    expect(started.guidance).toMatch(/font file/);
+    expect(started.guidance).toMatch(/Measure text/);
+    expect(started.guidance).toMatch(/Keep the source/);
+    expect(started.guidance).toMatch(/account for/);
+    expect(started.guidance).not.toMatch(/saved source/);
+    expect(started.guidance).not.toMatch(RENDERER_NAMES);
     variantsPath = started.data.variants_path;
     expect((await agent.call<{ code: string }>("start_round", { session: "poster" })).data.code).toBe(
       "STUDIO_ROUND_OPEN",
@@ -242,6 +262,9 @@ describe("a session over MCP", () => {
   test("round two narrows, and a variant may cite only real judgments", async () => {
     const started = await agent.call<{ variants_path: string }>("start_round", { session: "poster" });
     expect(started.guidance).toMatch(/3 to 6/);
+    expect(started.guidance).toMatch(/Keep the source/);
+    expect(started.guidance).toMatch(/saved source/);
+    expect(started.guidance).not.toMatch(RENDERER_NAMES);
     const image = render(join(started.data.variants_path, "v01.png"), 160);
     const invented = await agent.call<{ code: string }>("add_variant", {
       session: "poster",
