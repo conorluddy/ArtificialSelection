@@ -1,7 +1,7 @@
 ---
 id: PRD-0001
 title: "Artificial Selection: a review surface between a person and an agent, as an MCP server"
-status: draft
+status: shipped
 date: "2026-12-19"
 ---
 
@@ -49,6 +49,6 @@ A person iterating on a static design (a poster, a card, a title still) with an 
 ## Success criteria
 
 - The end-to-end test takes a session through two rounds over MCP with a real MCP client and a real browser, and every round-two variant names the judgments it responds to.
-- Conor runs a real session from an MCP host with the local build: opens the URL, judges, sends, and the agent receives the judgments.
+- Conor runs a real session from an MCP host: opens the URL, judges, sends, and the agent receives the judgments. Met on 2026-12-21 in Claude Code with the published package (0.1.0): session `launch-poster`, round 1, one region on V-03 rated 5 for colour, returned by `get_feedback`.
 - `pnpm pack` produces a tarball that starts with `npx` and serves the review page.
 - A case-insensitive search for `vcr` in the repository finds nothing unexplained.
