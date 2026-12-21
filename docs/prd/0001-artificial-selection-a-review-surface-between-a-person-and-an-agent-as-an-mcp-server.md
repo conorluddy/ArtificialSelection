@@ -1,7 +1,7 @@
 ---
 id: PRD-0001
 title: "Artificial Selection: a review surface between a person and an agent, as an MCP server"
-status: draft
+status: shipped
 date: "2026-12-19"
 ---
 
@@ -27,12 +27,7 @@ A person iterating on a static design (a poster, a card, a title still) with an 
 - Motion or video rounds.
 - A command-line interface. The session core stays usable by one later, but none ships.
 - Safe-zone checking, picking a variant into another tool's brief, and inspiration libraries, all of which depended on VCR.
-
-## Open questions
-
-- **Region crops in feedback.** `get_feedback` could return the marked regions as images. It needs an image library in the server. Options: leave out (current), or add as an optional result.
-- **Where categories live.** The person's category list is kept in the browser, keyed by session; only a snapshot travels with each judgment. Options: keep (current), or move into the session folder so it survives a change of browser.
-- **Final package name.** `artificialselection` was chosen by Conor on 2026-12-19; `artificial-studio` clashed with an existing product at artificialstudio.ai.
+- Cropped images of the marked regions in `get_feedback` (PRD-0002), and keeping the category list in the session folder (PRD-0003). Both were open questions here and are now their own documents.
 
 ## Requirements
 
@@ -44,16 +39,16 @@ A person iterating on a static design (a poster, a card, a title still) with an 
 6. While a round is `ready`, the review page MUST let the person mark regions, rate them 1 to 5, write notes, and send the round with an optional note; each judgment MUST reach `judgments.json` without a separate save action.
 7. When the person sends a round, the server MUST set it to `judged` and lock its judgments; later writes to that round MUST be refused.
 8. When the agent calls `get_feedback`, the server MUST return the latest round's judgments with the rules for acting on them, or a `pending` status if the round is not yet judged, within the wait the agent asked for.
-9. Every tool failure MUST be returned as `{ code, message, retryable }` with a message that says what to do next.
+9. Every failure a tool reports MUST be returned as `{ code, message, retryable }` with a message that says what to do next, including failures nobody planned for. An input that does not match a tool's schema is refused before the tool runs, by the MCP SDK, with an error that names the field.
 10. If a session file is missing, unparseable or breaks a rule, then the server MUST report the file, the location in it and a suggested fix, and the review page MUST show that instead of a blank screen.
 11. The server MUST accept review-page requests only on `127.0.0.1`, only with a matching `Host` header, and writes only with the custom header that forces a browser preflight.
-12. If the sessions root is not a usable directory, then the server MUST fail with a message that says how to set it.
+12. If the sessions root is not a usable directory, then the server MUST still start, and every tool MUST answer with an error that says how to set the root.
 13. If the preferred port is taken, then the server MUST listen on a free one and report the real URL.
 14. The published package MUST contain the built review page, so that `npx` runs it with no build step.
 
 ## Success criteria
 
 - The end-to-end test takes a session through two rounds over MCP with a real MCP client and a real browser, and every round-two variant names the judgments it responds to.
-- Conor runs a real session from an MCP host with the local build: opens the URL, judges, sends, and the agent receives the judgments.
+- Conor runs a real session from an MCP host: opens the URL, judges, sends, and the agent receives the judgments. Met on 2026-12-21 in Claude Code with the published package (0.1.0): session `launch-poster`, round 1, one region on V-03 rated 5 for colour, returned by `get_feedback`.
 - `pnpm pack` produces a tarball that starts with `npx` and serves the review page.
 - A case-insensitive search for `vcr` in the repository finds nothing unexplained.

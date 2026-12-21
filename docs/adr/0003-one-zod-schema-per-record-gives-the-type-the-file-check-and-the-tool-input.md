@@ -1,7 +1,7 @@
 ---
 id: ADR-0003
 title: One Zod schema per record gives the type, the file check and the tool input
-status: proposed
+status: accepted
 date: "2026-12-19"
 prd: PRD-0001
 ---
@@ -20,7 +20,7 @@ Constants the review page needs at run time live in `contract.ts`, which does no
 
 ## Consequences
 
-- A field added to a record appears in the type, the file check and the tool input together, or fails to compile.
+- A record's type and its file check cannot disagree, because one is inferred from the other. A field that a record shares with its tool input is defined once and used by both. A field added to a record alone does not reach the tool input until someone adds it there.
 - A malformed variant or brief is refused at the tool call with the field named, instead of surfacing later on the review page.
 - Strict objects mean a file written by a newer version with an extra field fails on an older one. That is the intended reading of a versioned contract, and it means additive changes still need a version decision.
 - Zod is a runtime dependency, but one the MCP SDK already brings.

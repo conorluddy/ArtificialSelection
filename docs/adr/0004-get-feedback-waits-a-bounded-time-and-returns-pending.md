@@ -1,7 +1,7 @@
 ---
 id: ADR-0004
 title: get_feedback waits a bounded time and returns pending
-status: proposed
+status: accepted
 date: "2026-12-19"
 prd: PRD-0001
 ---

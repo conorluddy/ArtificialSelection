@@ -56,8 +56,9 @@ test("an agent and a person take a session through two rounds", async ({ page })
         summary: "Three layouts to find the structure.",
       });
       expect(ready).toMatchObject({ isError: false, data: { url: reviewUrl } });
-      await expect(page.getByRole("button", { name: /^Open V-/ })).toHaveCount(3);
-      await expect(page.getByText("Three layouts to find the structure.")).toBeVisible();
+      // The page is told of changes as they happen: no reload, and inside two seconds.
+      await expect(page.getByRole("button", { name: /^Open V-/ })).toHaveCount(3, { timeout: 2000 });
+      await expect(page.getByText("Three layouts to find the structure.")).toBeVisible({ timeout: 2000 });
     });
 
     await test.step("the agent asks for feedback before the person has sent anything", async () => {
@@ -116,6 +117,7 @@ test("an agent and a person take a session through two rounds", async ({ page })
       // Every round-two variant names the judgments it responds to.
       expect(variants.map((variant) => variant.responds_to)).toEqual([judgmentIds, judgmentIds]);
       await agent.call("ready_round", { session: SESSION, summary: "Heavier headline on the split layout." });
+      await expect(page.getByRole("link", { name: "Open R2 →" })).toBeVisible({ timeout: 2000 });
       await page.getByRole("link", { name: "Open R2 →" }).click();
       await expect(page.getByRole("button", { name: /^Open V-/ })).toHaveCount(2);
       await expect(page.getByText("Heavier headline on the split layout.")).toBeVisible();
