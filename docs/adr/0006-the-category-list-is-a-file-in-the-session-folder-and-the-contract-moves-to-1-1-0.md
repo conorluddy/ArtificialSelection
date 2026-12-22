@@ -14,7 +14,7 @@ ADR-0002 put all session state in the folder with one exception: the person's ed
 
 ## Decision
 
-The category list is one file, `<session>/categories.json`: `{ schema_version, categories: [{ id, name, guidance, archived }] }`. The array's order is the category order. The schema is strict and refuses repeated IDs and repeated names (compared without case). Only the review page's endpoint, `PUT /__selection/sessions/:session/categories`, writes it; like every write, it validates the whole session afterwards and restores the file if a rule broke. The agent's tools never write it. `open_session` and `start_round` return the unarchived categories in order so the agent reads the guidance before it renders.
+The category list is one file, `<session>/categories.json`: `{ schema_version, categories: [{ id, name, guidance, archived }] }`. The array's order is the category order. The schema is strict and refuses repeated IDs, and repeated names (compared without case) among categories that are not archived; an archived category may share a name with one in use, as the review page already allows. Only the review page's endpoint, `PUT /__selection/sessions/:session/categories`, writes it; like every write, it validates the whole session afterwards and restores the file if a rule broke. The agent's tools never write it. `open_session` and `start_round` return the unarchived categories in order so the agent reads the guidance before it renders.
 
 This closes the local-storage exception in ADR-0002; the rest of ADR-0002 stands, so this ADR does not supersede it.
 

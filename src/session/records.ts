@@ -83,9 +83,13 @@ export const categoriesRecordSchema = z.strictObject({
   categories: z
     .array(categoryRecordSchema)
     .refine((categories) => hasNoRepeats(categories.map(({ id }) => id)), "category IDs must not repeat")
+    // An archived category may share a name with one in use: the person can archive "Layout" and start another.
     .refine(
-      (categories) => hasNoRepeats(categories.map(({ name }) => name.trim().toLowerCase())),
-      "category names must not repeat, whatever their case",
+      (categories) =>
+        hasNoRepeats(
+          categories.filter(({ archived }) => !archived).map(({ name }) => name.trim().toLowerCase()),
+        ),
+      "names of categories that are not archived must not repeat, whatever their case",
     ),
 });
 

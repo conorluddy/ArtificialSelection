@@ -22,7 +22,12 @@ describe("the category list", () => {
 
   test("a repeated name is refused, whatever its case or surrounding space", () => {
     const parsed = categoriesRecordSchema.safeParse(list(category("a", "Colour"), category("b", " colour ")));
-    expect(parsed.error?.issues[0]?.message).toMatch(/names must not repeat/);
+    expect(parsed.error?.issues[0]?.message).toMatch(/must not repeat, whatever their case/);
+  });
+
+  test("an archived category may share a name with one in use", () => {
+    const archived = { ...category("a", "Colour"), archived: true };
+    expect(categoriesRecordSchema.safeParse(list(archived, category("b", "Colour"))).success).toBe(true);
   });
 
   test("an unknown field, an empty name and a 2.x version are refused", () => {
