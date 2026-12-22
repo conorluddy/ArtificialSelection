@@ -197,7 +197,8 @@ export function registerTools(server: McpServer, dependencies: ToolDependencies)
             `How long to wait for the person to send the round: 0 to ${MAX_WAIT_SECONDS}, default ${DEFAULT_WAIT_SECONDS}.`,
           ),
       }),
-      annotations: { readOnlyHint: true },
+      // Not read-only: it writes the crops. It only ever adds those derived files, and repeating it changes nothing more.
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
     },
     ({ session, wait_seconds }, requestContext) =>
       withContext(async (context) => {

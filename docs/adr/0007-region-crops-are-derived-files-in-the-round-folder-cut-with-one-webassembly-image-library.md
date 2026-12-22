@@ -30,7 +30,7 @@ The server cuts crops with `@silvia-odwyer/photon-node`, a WebAssembly build wit
 
 Crops are files: `rounds/<NN>/crops/m<NN>-<variant id>.png`, one per marked region, named after the region's number and its variant. `get_feedback` produces any that are missing when it returns a judged round, and returns each crop's path with its region ID. Each crop shows the region plus a margin of 25% of the region's longer side, clipped to the image, and is at most 1,024 px on its longer side.
 
-Crops are derived files, not records. They carry no `schema_version`, nothing validates them, and deleting them loses nothing: the next `get_feedback` makes them again from the variant image and the locked judgments. The contract therefore stays at 1.1.0. They are the first files in a round folder written by a read-only tool; `get_feedback` writes nothing else.
+Crops are derived files, not records. They carry no `schema_version`, nothing validates them, and deleting them loses nothing: the next `get_feedback` makes them again from the variant image and the locked judgments. The contract therefore stays at 1.1.0. They are the only files `get_feedback` writes.
 
 Producing crops has a time budget of 4 seconds per call. A crop cannot be stopped once begun, so before starting one the server estimates its cost from the pixels to decode and to cut (at twice the rates measured above) and leaves it for the next call if it would not fit in the time left. The first crop of a call is always attempted, so every call makes progress. Crops not made are listed as missing with the reason, every judgment is still returned, and the next call carries on from the files already written. A variant image that cannot be read costs only its own crops, and is not decoded again until the file changes.
 
@@ -44,7 +44,7 @@ A crop on disk is reused only if it is a PNG of the size that crop should be; an
 - The first crop of a call runs however large it is. On this machine the largest possible one (a whole 8192 × 8192 image) takes 1.7 s; a machine three times slower would exceed the 5 seconds in PRD-0002 requirement 6 for that one call.
 - A failed decode leaves memory behind inside the WebAssembly module that cannot be given back. Each damaged file is therefore tried once per server process; many different damaged large images in one process could still exhaust it, and restarting the server clears it.
 - The library does not apply a JPEG's EXIF orientation, and the review page's browser does. A rotated JPEG variant would be cropped from the unrotated pixels. Variants are rendered by the agent, where this tag is rare; it is not detected.
-- `get_feedback` is still declared read-only to the host. It now writes these derived files, which is a stretch of that hint, kept so that hosts do not start asking permission for each poll.
+- `get_feedback` is no longer declared read-only to the host, because it writes these files. It is declared non-destructive and idempotent instead. A host that asks permission for tools that are not read-only may now ask for `get_feedback`.
 - Decoding happens in the server's own process, so the review page waits while a crop is being cut. The work yields between regions, and the round has just been sent, so the page is idle.
 - A session folder gains files nothing in the contract describes. A reader of 1.0.0 or 1.1.0 ignores them.
 - The measurements are one run on one machine. Start-up under Codex's 10-second limit on Linux and Windows is expected from the size but has not been measured there.

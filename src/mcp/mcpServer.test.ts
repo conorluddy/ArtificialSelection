@@ -66,6 +66,18 @@ describe("what the agent is told", () => {
     );
   });
 
+  test("only the tools that write nothing say they are read-only", async () => {
+    const { tools } = await agent.client.listTools();
+    const readOnly = tools.filter((tool) => tool.annotations?.readOnlyHint === true).map((tool) => tool.name);
+    expect(readOnly).toEqual(["list_sessions"]);
+    // get_feedback writes crops: additive, and the same again when repeated.
+    expect(tools.find((tool) => tool.name === "get_feedback")?.annotations).toMatchObject({
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+    });
+  });
+
   test("nothing the agent reads before rendering names a rendering tool", async () => {
     const { tools } = await agent.client.listTools();
     expect(agent.client.getInstructions()).not.toMatch(RENDERER_NAMES);
