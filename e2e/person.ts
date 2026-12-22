@@ -12,10 +12,6 @@ export async function markRegionAndRate(
     unsavedNote?: string;
   },
 ): Promise<void> {
-  const marking = page.getByRole("button", { name: "◆ Marking" });
-  if ((await marking.getAttribute("aria-pressed")) !== "true") {
-    await marking.click();
-  }
   const artwork = page.getByRole("main").getByRole("img").first();
   const box = await artwork.boundingBox();
   if (!box) {

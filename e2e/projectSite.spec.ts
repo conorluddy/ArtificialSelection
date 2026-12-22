@@ -84,7 +84,7 @@ test("a visitor lands in the committed round and can judge and send it, all in t
     expect(address).toContain(`${BASE}/w/launch-poster/r/01/v/`);
     await page.reload();
     await expect(page).toHaveURL(address);
-    await expect(page.getByRole("button", { name: "◆ Marking" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Hide overlays" })).toBeVisible();
   });
 
   await test.step("the round can be sent, and stays sent while the tab is open", async () => {

@@ -5,6 +5,7 @@ import { useOptionalStudioServices } from "../services/StudioServices";
 import { useThemeContext } from "../theme/ThemeContext";
 import { AppShell } from "./AppShell";
 import styles from "./AppShell.module.css";
+import { RoundAction } from "./RoundAction";
 import { SaveStatus } from "./SaveStatus";
 import { type Crumb, HOME_CRUMB } from "./trail";
 
@@ -19,8 +20,10 @@ export interface ScreenFrameProps {
   /** Right after the breadcrumb: round chips, variant counters. */
   titleAdornment?: ReactNode;
   actions?: ReactNode;
-  /** False where the bar has no room for it (inspect) or it would point at the screen itself (categories). */
+  /** False on the categories screen, where it would point at the screen itself. */
   hasCategoriesLink?: boolean;
+  /** Shows how this round ends (Send to agent, or that it was sent); `roundId` omitted means the latest round. */
+  roundAction?: { workspaceId: string; roundId?: string };
   children: ReactNode;
 }
 
@@ -35,6 +38,7 @@ export function ScreenFrame({
   titleAdornment,
   actions,
   hasCategoriesLink = true,
+  roundAction,
   children,
 }: ScreenFrameProps) {
   const { theme, toggleTheme } = useThemeContext();
@@ -62,6 +66,7 @@ export function ScreenFrame({
           {actions}
         </>
       }
+      dock={roundAction ? <RoundAction {...roundAction} navigate={navigate} /> : null}
     >
       {children}
     </AppShell>

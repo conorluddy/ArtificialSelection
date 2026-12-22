@@ -37,7 +37,11 @@ export function RegionList(props: RegionListProps) {
       </div>
       <ul className={styles.listItems}>
         {regions.length === 0 ? (
-          <li className={styles.listEmpty}>No regions yet. Turn on ◆ Marking and drag across any detail.</li>
+          <li className={styles.listEmpty}>
+            {props.isLocked
+              ? "No regions on this design."
+              : "No regions yet. Drag across any detail to mark it."}
+          </li>
         ) : null}
         {regions.map((region) => {
           const regionJudgments = judgments.filter((judgment) => judgment.regionId === region.id);

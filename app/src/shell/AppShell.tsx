@@ -21,6 +21,8 @@ export interface AppShellProps {
   titleAdornment?: ReactNode;
   /** Right-hand top-bar actions for the current screen. */
   actions?: ReactNode;
+  /** How the screen's task ends (send the round), docked in the bottom-right corner. */
+  dock?: ReactNode;
   children: ReactNode;
 }
 
@@ -33,6 +35,7 @@ export function AppShell({
   onToggleTheme,
   titleAdornment,
   actions,
+  dock,
   children,
 }: AppShellProps) {
   return (
@@ -71,6 +74,7 @@ export function AppShell({
       </header>
       {IS_STATIC_SITE ? <SiteNotice /> : null}
       <main className={styles.main}>{children}</main>
+      <div className={styles.dock}>{dock}</div>
     </div>
   );
 }

@@ -5,7 +5,6 @@ import type { StudioError } from "../../domain/result";
 import type { Navigate } from "../../routing/useRoute";
 import { useStudioServices } from "../../services/StudioServices";
 import { useStudioQuery } from "../../services/useStudioQuery";
-import { RoundAction } from "../../shell/RoundAction";
 import { ScreenFrame } from "../../shell/ScreenFrame";
 import { sessionTrail } from "../../shell/trail";
 import type { ScreenProps } from "../screen.types";
@@ -103,14 +102,12 @@ function MarkedOverviewView({ data, navigate }: { data: MarkedData; navigate: Na
       title="Marked details"
       trail={sessionTrail(workspace.id, workspace.name)}
       navigate={navigate}
+      roundAction={{ workspaceId: workspace.id }}
       actions={
-        <>
-          <RoundAction workspaceId={workspace.id} navigate={navigate} />
-          <span className={styles.topCounts}>
-            {pluralise(totals.regionCount, "REGION")} · {pluralise(totals.judgmentCount, "JUDGMENT")} ·{" "}
-            {padNumber(totals.awaitingReviewCount)} AWAITING REVIEW
-          </span>
-        </>
+        <span className={styles.topCounts}>
+          {pluralise(totals.regionCount, "REGION")} · {pluralise(totals.judgmentCount, "JUDGMENT")} ·{" "}
+          {padNumber(totals.awaitingReviewCount)} AWAITING REVIEW
+        </span>
       }
     >
       <div className={styles.screen}>

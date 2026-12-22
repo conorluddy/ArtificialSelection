@@ -1,7 +1,6 @@
 import { asId, type RoundId, type WorkspaceId } from "../../domain/ids";
 import { RouteLink } from "../../routing/RouteLink";
 import { useStudioQuery } from "../../services/useStudioQuery";
-import { RoundAction } from "../../shell/RoundAction";
 import { ScreenFrame } from "../../shell/ScreenFrame";
 import { sessionTrail } from "../../shell/trail";
 import type { ScreenProps } from "../screen.types";
@@ -69,7 +68,6 @@ function LoadedSheet({ data, route, navigate }: ScreenProps<"sheet"> & { data: S
       >
         ◆ MARKED DETAILS · {String(data.regionCount).padStart(2, "0")}
       </RouteLink>
-      <RoundAction workspaceId={route.workspaceId} roundId={route.roundId} navigate={navigate} />
     </>
   );
   return (
@@ -78,6 +76,7 @@ function LoadedSheet({ data, route, navigate }: ScreenProps<"sheet"> & { data: S
       trail={sessionTrail(route.workspaceId, workspace.name)}
       navigate={navigate}
       actions={topBarActions}
+      roundAction={{ workspaceId: route.workspaceId, roundId: route.roundId }}
       titleAdornment={historyLink}
     >
       <SheetView data={data} navigate={navigate} />

@@ -6,6 +6,7 @@ import { defaultRegionRect, type NudgeDirection, nudgeRect } from "./regionGeome
 // === TYPES ===
 
 export interface InspectKeyboardOptions {
+  /** False on a round that is locked or still rendering. */
   isMarking: boolean;
   isPopoverOpen: boolean;
   draft: RegionDraft;
@@ -23,8 +24,9 @@ export interface InspectKeyboardOptions {
 export const NUDGE_STEP_PX = 10;
 
 /**
- * The keyboard path. Marking: R places a region, arrows move it, Shift+arrows resize it, Enter saves,
- * Escape cancels. Otherwise the arrows go to the previous and next variant. Keys typed into fields are left alone.
+ * The keyboard path. On a round that can take marks, R places a region; while one is placed the arrows move it,
+ * Shift+arrows resize it, Enter saves and Escape cancels. With none placed the arrows go to the previous and next
+ * variant. Keys typed into fields are left alone.
  */
 export function useInspectKeyboard(options: InspectKeyboardOptions): void {
   const latest = useRef(options);
@@ -59,15 +61,12 @@ function handleKey(event: KeyboardEvent, options: InspectKeyboardOptions): boole
   if (event.key === "Escape") {
     return handleEscape(options);
   }
-  if (!options.isMarking) {
-    return handleBrowsingKey(event, options);
-  }
-  if (event.key === "r" || event.key === "R") {
+  if (options.isMarking && (event.key === "r" || event.key === "R")) {
     options.onDraftChange({ kind: "placed", rect: defaultRegionRect(options.artwork) });
     return true;
   }
   if (draft.kind !== "placed") {
-    return false;
+    return handleBrowsingKey(event, options);
   }
   const direction = ARROW_DIRECTIONS[event.key];
   if (direction) {

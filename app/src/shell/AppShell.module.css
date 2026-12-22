@@ -97,6 +97,25 @@
   color: var(--sel-signal-negative, var(--sel-text-primary));
 }
 
+/* The end of the turn sits where the eye finishes. Nothing shows while the round has no action to offer. */
+.dock {
+  position: fixed;
+  right: 24px;
+  bottom: 20px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px;
+  background: var(--sel-glass-tip);
+  border: 1px solid var(--sel-line-panel);
+  border-radius: 3px;
+}
+
+.dock:empty {
+  display: none;
+}
+
 .topBarLink {
   font-family: var(--font-sel-mono);
   font-size: var(--sel-font-size-label);

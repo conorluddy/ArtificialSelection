@@ -171,7 +171,8 @@
 .listItems {
   flex: 1;
   margin: 0;
-  padding: 0;
+  /* Room for the round action docked over this corner, so the last region can scroll clear of it. */
+  padding: 0 0 64px;
   list-style: none;
   overflow-y: auto;
 }

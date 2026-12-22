@@ -1,4 +1,5 @@
 .label {
+  padding: 4px 0 4px 6px;
   font-family: var(--font-sel-mono);
   font-size: var(--sel-font-size-label);
   letter-spacing: var(--sel-tracking-label);
@@ -6,6 +7,7 @@
 }
 
 .link {
+  padding: 4px 6px 4px 0;
   font-family: var(--font-sel-mono);
   font-size: var(--sel-font-size-label);
   letter-spacing: var(--sel-tracking-label);
