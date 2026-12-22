@@ -4,6 +4,7 @@ import { fail, type Result, succeed } from "../../domain/result";
 import type { Category, Judgment, Round, Workspace } from "../../domain/studio.types";
 import { useStudioMutation } from "../../services/useStudioMutation";
 import { useStudioQuery } from "../../services/useStudioQuery";
+import { IS_STATIC_SITE } from "../../session/defaultSessionClient";
 import type { StudioRepository } from "../../session/repository.types";
 import { ScreenFrame } from "../../shell/ScreenFrame";
 import type { ScreenProps } from "../screen.types";
@@ -162,7 +163,10 @@ function SettingsLayout({ data }: { data: SettingsData }) {
         <div className={styles.panel}>
           <div className={styles.panelHeading}>EDIT CATEGORY</div>
           <p className={styles.panelEmpty}>
-            Pick a category to edit, or add a new one. Categories are kept in this browser.
+            Pick a category to edit, or add a new one.{" "}
+            {IS_STATIC_SITE
+              ? "In this demo, changes stay in this tab."
+              : "Categories are kept in the session folder, and the agent reads them before each round."}
           </p>
         </div>
       )}

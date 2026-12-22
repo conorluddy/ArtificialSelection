@@ -22,7 +22,7 @@ export interface MemorySessionClient extends SessionClient {
   /** The documents as the "server" holds them; tests edit them, then call `emitChange`. */
   sessions: Map<string, MemorySession>;
   emitChange(sessionId: string): void;
-  /** Every PUT, for assertions. */
+  /** Every PUT of judgments, for assertions. */
   putLog: { sessionId: string; directory: string; judgments: JudgmentsRecord }[];
   /** When set, writes fail with this message. */
   failWritesWith: string | null;
@@ -85,6 +85,17 @@ export function createMemorySessionClient(
     async fetchRound(sessionId, directory) {
       const round = roundOf(sessionId, directory);
       return round ? succeed(structuredClone(round)) : fail("not-found", `No round ${directory}.`);
+    },
+    async putCategories(sessionId, categories) {
+      const found = sessions.get(sessionId);
+      if (!found) {
+        return fail("not-found", `No session ${sessionId}.`);
+      }
+      if (client.failWritesWith) {
+        return fail("server-failed", client.failWritesWith, true);
+      }
+      found.session.categories = structuredClone(categories);
+      return succeed(categories);
     },
     async putJudgments(sessionId, directory, judgments) {
       const round = roundOf(sessionId, directory);

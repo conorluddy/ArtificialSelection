@@ -2,7 +2,7 @@ import type { SessionIssue } from "@session/session.types";
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 import { asId, type WorkspaceId } from "../domain/ids";
 import type { StudioError } from "../domain/result";
-import { createCategoryStore, type KeyValueStorage } from "../session/categoryStore";
+import { type KeyValueStorage, readLegacyCategoryList } from "../session/categoryStore";
 import { defaultSessionClient } from "../session/defaultSessionClient";
 import type { SessionClient } from "../session/sessionClient";
 import { createSessionRepository, type SessionRepository } from "../session/sessionRepository";
@@ -37,6 +37,7 @@ export function SessionServicesProvider({
 }: {
   sessionId: string;
   client?: SessionClient;
+  /** Read once, for a category list an older page kept in this browser; never written. */
   storage?: KeyValueStorage | null;
   /** Shown when the session cannot be opened. */
   failure: (error: StudioError) => ReactNode;
@@ -118,7 +119,7 @@ export function createStudioServices(
     repository: createSessionRepository({
       sessionId,
       client,
-      categories: createCategoryStore(sessionId, storage),
+      legacyCategories: readLegacyCategoryList(sessionId, storage),
       ...(saveDelayMs === undefined ? {} : { saveDelayMs }),
     }),
     revision: createDataRevision(),

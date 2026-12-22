@@ -1,4 +1,5 @@
 import type {
+  CategoriesRecord,
   JudgmentsRecord,
   ReferenceManifest,
   RoundRecord,
@@ -19,6 +20,8 @@ export interface SessionDocument {
   /** Null when brief.json is missing or failed its schema; `issues` says why. */
   brief: SessionBrief | null;
   references: ReferenceManifest | null;
+  /** Null when the folder has no categories.json: the session has the default list. */
+  categories: CategoriesRecord | null;
   /** Rounds whose round.json failed its schema are omitted; `issues` says why. */
   rounds: readonly RoundRecord[];
   /** Everything wrong with the session folder; empty when it is valid. */
@@ -48,6 +51,8 @@ export interface SessionClient {
   fetchSession(sessionId: string): Promise<Result<SessionDocument>>;
   /** `directory` is the round folder, e.g. "01". */
   fetchRound(sessionId: string, directory: string): Promise<Result<RoundDocument>>;
+  /** Replaces the session's categories.json with the person's whole list, in their order. */
+  putCategories(sessionId: string, categories: CategoriesRecord): Promise<Result<CategoriesRecord>>;
   /** Replaces the round's judgments.json; refused once the round is judged. */
   putJudgments(
     sessionId: string,
@@ -105,6 +110,13 @@ export function createHttpSessionClient(
     },
     fetchSession: (sessionId) => request(sessionUrl(sessionId)),
     fetchRound: (sessionId, directory) => request(roundUrl(sessionId, directory)),
+    async putCategories(sessionId, categories) {
+      const saved = await request<{ categories: CategoriesRecord }>(
+        `${sessionUrl(sessionId)}/categories`,
+        write("PUT", categories),
+      );
+      return saved.ok ? succeed(saved.value.categories) : saved;
+    },
     async putJudgments(sessionId, directory, judgments) {
       const saved = await request<{ judgments: JudgmentsRecord }>(
         `${roundUrl(sessionId, directory)}/judgments`,

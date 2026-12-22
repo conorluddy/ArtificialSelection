@@ -14,7 +14,7 @@ export interface Workspace {
   name: string;
   brief: Brief;
   references: readonly Reference[];
-  /** Ordered; the first four are offered in the region popover. Kept in this browser. */
+  /** Ordered; the first four are offered in the region popover. Kept in the session folder. */
   categoryOrder: readonly CategoryId[];
   createdAt: string;
 }
