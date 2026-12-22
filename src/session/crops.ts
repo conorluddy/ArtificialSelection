@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { SESSION_PATHS } from "./contract.js";
@@ -51,6 +51,15 @@ export const CROP_MAX_SIDE_PX = 1024;
 /** How long one call may spend making crops. The rest are reported missing and made on the next call. */
 export const CROP_BUDGET_MS = 4000;
 
+// What the work costs, in milliseconds per megapixel, to decide whether a crop still fits in the time left: it
+// cannot be stopped once begun. Twice what an M3 MacBook Pro measured, so a slower machine is still inside it.
+const DECODE_MS_PER_MEGAPIXEL = 50;
+const CUT_AND_SCALE_MS_PER_MEGAPIXEL = 60;
+const ENCODE_MS = 60;
+
+const OUT_OF_TIME =
+  "Not made within the time limit. Call get_feedback again to get it, or open the variant image at this region's rect.";
+
 // === PUBLIC API ===
 
 /** The region with its margin, clipped to the image and on whole pixels; undefined when none of it is in the image. */
@@ -92,37 +101,56 @@ export async function ensureRegionCrops(
   variants: readonly VariantRecord[],
   budgetMs: number = CROP_BUDGET_MS,
 ): Promise<RegionCrops> {
-  const deadlineMs = Date.now() + budgetMs;
-  const result: RegionCrops = { crops: [], missing: [] };
+  const run: CropRun = { deadlineMs: Date.now() + budgetMs, hasWorked: false, crops: [], missing: [] };
   for (const [variantId, regions] of groupByVariant(judgments.regions)) {
     const planned = planVariantCrops(roundDirectory, variantId, regions, variants);
-    result.missing.push(...planned.missing);
-    const source = lazily(() => decodeImage(planned.imagePath));
-    try {
-      for (const crop of planned.crops) {
-        const isOnDisk = existsSync(crop.path);
-        const problem = isOnDisk ? undefined : makeCrop(source, crop, deadlineMs);
-        if (problem === undefined) {
-          result.crops.push(crop);
-        } else {
-          result.missing.push({ region_id: crop.region_id, variant_id: crop.variant_id, reason: problem });
-        }
-        if (!isOnDisk) {
-          // The review page is served by this same process; let it answer between crops.
-          await new Promise((resume) => setImmediate(resume));
-        }
-      }
-    } finally {
-      source.peek()?.free();
-    }
+    run.missing.push(...planned.missing);
+    await makeVariantCrops(planned, run);
   }
-  return result;
+  return { crops: run.crops, missing: run.missing };
+}
+
+// === MAKING ===
+
+/** One call's progress: what it has so far, when it must stop, and whether it has done any work yet. */
+interface CropRun extends RegionCrops {
+  deadlineMs: number;
+  hasWorked: boolean;
+}
+
+/** Makes the crops of one variant that are not on disk yet, decoding its image once and only if needed. */
+async function makeVariantCrops(planned: VariantCropPlan, run: CropRun): Promise<void> {
+  const source = lazily(() => decodeImage(planned.imagePath));
+  try {
+    for (const crop of planned.crops) {
+      if (isCropOnDisk(crop)) {
+        run.crops.push(crop);
+        continue;
+      }
+      // The first crop of a call is always attempted, however large, so every call makes progress.
+      const timeLeftMs = run.hasWorked ? run.deadlineMs - Date.now() : Number.POSITIVE_INFINITY;
+      const problem = makeCrop(source, crop, planned.imageMegapixels, timeLeftMs);
+      if (problem === undefined) {
+        run.crops.push(crop);
+      } else {
+        run.missing.push({ region_id: crop.region_id, variant_id: crop.variant_id, reason: problem });
+      }
+      if (problem !== OUT_OF_TIME) {
+        run.hasWorked = true;
+        // The review page is served by this same process; let it answer between crops.
+        await new Promise((resume) => setImmediate(resume));
+      }
+    }
+  } finally {
+    source.peek()?.free();
+  }
 }
 
 // === PLANNING ===
 
 interface VariantCropPlan {
   imagePath: string;
+  imageMegapixels: number;
   /** What each crop will be, whether or not its file exists yet. */
   crops: RegionCrop[];
   missing: MissingCrop[];
@@ -142,9 +170,15 @@ function planVariantCrops(
     const reason = variant
       ? `The image of variant ${variantId} could not be read. Check ${variant.image} in the round folder.`
       : `Variant ${variantId} is not in this round.`;
-    return { imagePath, crops: [], missing: regions.map((region) => missingCrop(region, reason)) };
+    return {
+      imagePath,
+      imageMegapixels: 0,
+      crops: [],
+      missing: regions.map((region) => missingCrop(region, reason)),
+    };
   }
-  const plan: VariantCropPlan = { imagePath, crops: [], missing: [] };
+  const imageMegapixels = megapixels(imageSize.widthPx, imageSize.heightPx);
+  const plan: VariantCropPlan = { imagePath, imageMegapixels, crops: [], missing: [] };
   const usedPaths = new Set<string>();
   for (const region of regions) {
     const area = cropAreaFor(region.rect, imageSize);
@@ -183,14 +217,41 @@ function photon(): Photon {
   return loadedPhoton;
 }
 
+/**
+ * Images that failed to decode, by path and file stamp. A failed decode leaves memory behind inside the library
+ * that cannot be given back, so the same damaged file is tried once per server, not once per call.
+ */
+const undecodable = new Map<string, string>();
+
 function decodeImage(path: string): PhotonImage {
-  return photon().PhotonImage.new_from_byteslice(readFileSync(path));
+  const stamp = fileStamp(path);
+  if (undecodable.get(path) === stamp) {
+    throw new Error("the image could not be decoded when it was last tried, and has not changed since");
+  }
+  try {
+    return photon().PhotonImage.new_from_byteslice(readFileSync(path));
+  } catch (error) {
+    undecodable.set(path, stamp);
+    throw error;
+  }
+}
+
+function fileStamp(path: string): string {
+  const { mtimeMs, size } = statSync(path);
+  return `${mtimeMs}:${size}`;
 }
 
 /** Makes one crop's file. Returns why it could not, or undefined when the file is written. */
-function makeCrop(source: { get(): PhotonImage }, crop: RegionCrop, deadlineMs: number): string | undefined {
-  if (Date.now() >= deadlineMs) {
-    return "Not made within the time limit. Call get_feedback again to get it, or open the variant image at this region's rect.";
+function makeCrop(
+  source: { get(): PhotonImage; peek(): PhotonImage | undefined },
+  crop: RegionCrop,
+  imageMegapixels: number,
+  timeLeftMs: number,
+): string | undefined {
+  const decodeMs = source.peek() ? 0 : imageMegapixels * DECODE_MS_PER_MEGAPIXEL;
+  const areaMegapixels = megapixels(crop.shows.width_px, crop.shows.height_px);
+  if (decodeMs + areaMegapixels * CUT_AND_SCALE_MS_PER_MEGAPIXEL + ENCODE_MS > timeLeftMs) {
+    return OUT_OF_TIME;
   }
   try {
     writeCrop(source.get(), crop);
@@ -205,21 +266,39 @@ function makeCrop(source: { get(): PhotonImage }, crop: RegionCrop, deadlineMs: 
 function writeCrop(source: PhotonImage, crop: RegionCrop): void {
   const { crop: cutOut, resize, SamplingFilter } = photon();
   const { shows: area, path } = crop;
-  const cut = cutOut(source, area.x_px, area.y_px, area.x_px + area.width_px, area.y_px + area.height_px);
+  const isWholeImage = area.width_px === source.get_width() && area.height_px === source.get_height();
   const isScaled = crop.width_px !== area.width_px || crop.height_px !== area.height_px;
-  const sized = isScaled ? resize(cut, crop.width_px, crop.height_px, SamplingFilter.Lanczos3) : cut;
+  // Cutting copies the area, which for a whole 8192 px image is over a second; the image itself will do.
+  const cut = isWholeImage
+    ? source
+    : cutOut(source, area.x_px, area.y_px, area.x_px + area.width_px, area.y_px + area.height_px);
+  // A triangle filter when shrinking: within a few percent of Lanczos to look at, at about a third of the time.
+  const sized = isScaled ? resize(cut, crop.width_px, crop.height_px, SamplingFilter.Triangle) : cut;
   try {
     mkdirSync(dirname(path), { recursive: true });
-    // Through a temporary file and a rename, so a reader never sees half an image.
-    const temporaryPath = `${path}.tmp`;
+    // Through a temporary file and a rename, so a reader never sees half an image. The process ID keeps two
+    // servers on one sessions root from writing the same temporary file.
+    const temporaryPath = `${path}.${process.pid}.tmp`;
     writeFileSync(temporaryPath, sized.get_bytes());
     renameSync(temporaryPath, path);
   } finally {
     if (isScaled) {
       sized.free();
     }
-    cut.free();
+    if (!isWholeImage) {
+      cut.free();
+    }
   }
+}
+
+/** Whether the crop's file is there and is a PNG of the size it should be; a damaged or stale file is remade. */
+function isCropOnDisk(crop: RegionCrop): boolean {
+  const size = readImageSize(crop.path);
+  return size?.format === "png" && size.widthPx === crop.width_px && size.heightPx === crop.height_px;
+}
+
+function megapixels(widthPx: number, heightPx: number): number {
+  return (widthPx * heightPx) / 1_000_000;
 }
 
 /** m03-v01.png: the region's label on the review page (M-03) and the variant it is on. */

@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { WRITE_HEADER } from "../product.js";
@@ -296,10 +296,10 @@ describe("a session over MCP", () => {
 
   test("asking again reuses the crops, and the session with its crops folder is still valid", async () => {
     const cropPath = join(root, "selection/poster/rounds/01/crops/m01-v01.png");
-    writeFileSync(cropPath, "left as it was");
+    const writtenAtMs = statSync(cropPath).mtimeMs;
     const again = await agent.call<{ crops: { path: string }[] }>("get_feedback", { session: "poster" });
     expect(again.data.crops.map((crop) => crop.path)).toEqual([cropPath]);
-    expect(readFileSync(cropPath, "utf8")).toBe("left as it was");
+    expect(statSync(cropPath).mtimeMs).toBe(writtenAtMs);
     const reopened = await agent.call<{ issues: unknown[] }>("open_session", { session: "poster" });
     expect(reopened.data.issues).toEqual([]);
   });

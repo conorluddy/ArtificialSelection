@@ -12,15 +12,22 @@ const photon = createRequire(import.meta.url)(
 
 const AT = "2026-12-02T10:00:00.000Z";
 type Colour = [number, number, number];
-const RED: Colour = [200, 30, 30];
-const BLUE: Colour = [20, 40, 180];
 
-/** An image whose left half is red and right half is blue, in the format asked for. */
-function halvesImage(widthPx: number, heightPx: number, format: "png" | "jpeg" | "webp" = "png"): Uint8Array {
+/** The colour the test image has at a position: every pixel says where it is, so a crop cut from the wrong place shows. */
+function colourAt(xPx: number, yPx: number): Colour {
+  return [xPx % 256, yPx % 256, ((xPx >> 8) << 4) | (yPx >> 8)];
+}
+
+/** An image in which each pixel's colour encodes its position, in the format asked for. */
+function positionImage(
+  widthPx: number,
+  heightPx: number,
+  format: "png" | "jpeg" | "webp" = "png",
+): Uint8Array {
   const pixels = new Uint8Array(widthPx * heightPx * 4);
   for (let y = 0; y < heightPx; y += 1) {
     for (let x = 0; x < widthPx; x += 1) {
-      pixels.set([...(x < widthPx / 2 ? RED : BLUE), 255], (y * widthPx + x) * 4);
+      pixels.set([...colourAt(x, y), 255], (y * widthPx + x) * 4);
     }
   }
   const image = new photon.PhotonImage(pixels, widthPx, heightPx);
@@ -72,26 +79,27 @@ function judgmentsOf(...regions: RegionRecord[]): JudgmentsRecord {
   return { schema_version: "1.1.0", round: 1, locked: true, regions, judgments: [] };
 }
 
-/** The crop's size and the colour of one of its pixels. */
+/** A crop file's size and the colours of the pixels asked for. */
 function readCrop(
   path: string,
-  at: [number, number],
-): { widthPx: number; heightPx: number; colour: number[] } {
+  ...at: [number, number][]
+): { widthPx: number; heightPx: number; colours: number[][] } {
   const image = photon.PhotonImage.new_from_byteslice(readFileSync(path));
   try {
-    const offset = (at[1] * image.get_width() + at[0]) * 4;
+    const pixels = image.get_raw_pixels();
+    const widthPx = image.get_width();
     return {
-      widthPx: image.get_width(),
+      widthPx,
       heightPx: image.get_height(),
-      colour: [...image.get_raw_pixels().subarray(offset, offset + 3)],
+      colours: at.map(([x, y]) => [...pixels.subarray((y * widthPx + x) * 4, (y * widthPx + x) * 4 + 3)]),
     };
   } finally {
     image.free();
   }
 }
 
-const isNear = (colour: number[], expected: Colour) =>
-  colour.every((channel, index) => Math.abs(channel - (expected[index] ?? 0)) <= 12);
+const isNear = (colour: number[] | undefined, expected: Colour, tolerance: number) =>
+  colour?.every((channel, index) => Math.abs(channel - (expected[index] ?? 0)) <= tolerance) === true;
 
 describe("the area a crop shows", () => {
   const image = { widthPx: 1000, heightPx: 800 };
@@ -145,12 +153,11 @@ describe("the size a crop is saved at", () => {
 });
 
 describe("making the crops of a judged round", () => {
-  test("each region gets a PNG of what was marked, with its surroundings, tied to its region ID", async () => {
-    const { round, variants } = roundWith({ "v01.png": halvesImage(400, 200) });
-    // Entirely inside the blue half, but the margin reaches into the red half.
+  test("each region gets a PNG of exactly the area it should show, tied to its region ID", async () => {
+    const { round, variants } = roundWith({ "v01.png": positionImage(400, 300) });
     const { crops, missing } = await ensureRegionCrops(
       round,
-      judgmentsOf(region(3, "v01", [220, 60, 80, 40])),
+      judgmentsOf(region(3, "v01", [220, 90, 80, 40])),
       variants,
     );
     expect(missing).toEqual([]);
@@ -161,82 +168,121 @@ describe("making the crops of a judged round", () => {
         path: join(round, "crops", "m03-v01.png"),
         width_px: 120,
         height_px: 80,
-        shows: { x_px: 200, y_px: 40, width_px: 120, height_px: 80 },
+        shows: { x_px: 200, y_px: 70, width_px: 120, height_px: 80 },
       },
     ]);
-    const path = crops[0]?.path ?? "";
-    expect(readCrop(path, [60, 40])).toEqual({ widthPx: 120, heightPx: 80, colour: BLUE });
-    expect(readCrop(join(round, "crops", "m03-v01.png"), [0, 0]).colour).toEqual(BLUE);
-    // One more pixel of margin to the left would be red: the crop starts exactly where the area says.
-    const wider = await ensureRegionCrops(round, judgmentsOf(region(4, "v01", [180, 60, 80, 40])), variants);
-    expect(readCrop(wider.crops[0]?.path ?? "", [0, 0]).colour).toEqual(RED);
+    // Each corner of the crop is the pixel of the variant at that corner of the area: no offset on either axis.
+    expect(readCrop(crops[0]?.path ?? "", [0, 0], [119, 0], [0, 79], [119, 79])).toEqual({
+      widthPx: 120,
+      heightPx: 80,
+      colours: [colourAt(200, 70), colourAt(319, 70), colourAt(200, 149), colourAt(319, 149)],
+    });
+  });
+
+  test("a region at the edge is clipped, and one covering the whole image is the image", async () => {
+    const { round, variants } = roundWith({ "v01.png": positionImage(300, 200) });
+    const { crops } = await ensureRegionCrops(
+      round,
+      judgmentsOf(region(1, "v01", [260, 170, 40, 30]), region(2, "v01", [0, 0, 300, 200])),
+      variants,
+    );
+    expect(crops.map((crop) => crop.shows)).toEqual([
+      { x_px: 250, y_px: 160, width_px: 50, height_px: 40 },
+      { x_px: 0, y_px: 0, width_px: 300, height_px: 200 },
+    ]);
+    expect(readCrop(crops[0]?.path ?? "", [0, 0], [49, 39]).colours).toEqual([
+      colourAt(250, 160),
+      colourAt(299, 199),
+    ]);
+    expect(readCrop(crops[1]?.path ?? "", [0, 0], [299, 199]).colours).toEqual([
+      colourAt(0, 0),
+      colourAt(299, 199),
+    ]);
   });
 
   test.each(["jpeg", "webp"] as const)("a %s variant is cropped too", async (format) => {
     const file = `v01.${format === "jpeg" ? "jpg" : "webp"}`;
-    const { round, variants } = roundWith({ [file]: halvesImage(400, 200, format) });
+    const { round, variants } = roundWith({ [file]: positionImage(240, 200, format) });
     const { crops, missing } = await ensureRegionCrops(
       round,
-      judgmentsOf(region(1, "v01", [20, 20, 60, 60]), region(2, "v01", [300, 100, 60, 60])),
+      judgmentsOf(region(1, "v01", [40, 20, 60, 60]), region(2, "v01", [150, 120, 60, 60])),
       variants,
     );
     expect(missing).toEqual([]);
-    expect(isNear(readCrop(crops[0]?.path ?? "", [30, 30]).colour, RED)).toBe(true);
-    expect(isNear(readCrop(crops[1]?.path ?? "", [30, 30]).colour, BLUE)).toBe(true);
+    expect(crops.map((crop) => crop.shows)).toEqual([
+      { x_px: 25, y_px: 5, width_px: 90, height_px: 90 },
+      { x_px: 135, y_px: 105, width_px: 90, height_px: 90 },
+    ]);
+    // Lossy formats: near the colour at that position, and far from the colour a few pixels away on either axis.
+    const [first] = readCrop(crops[0]?.path ?? "", [45, 45]).colours;
+    const [second] = readCrop(crops[1]?.path ?? "", [45, 45]).colours;
+    expect(isNear(first, colourAt(70, 50), 10)).toBe(true);
+    expect(isNear(second, colourAt(180, 150), 10)).toBe(true);
+    expect(isNear(first, colourAt(100, 50), 10)).toBe(false);
+    expect(isNear(first, colourAt(70, 80), 10)).toBe(false);
   });
 
   test("a region bigger than the limit is scaled down", async () => {
-    const { round, variants } = roundWith({ "v01.png": halvesImage(2400, 1200) });
+    const { round, variants } = roundWith({ "v01.png": positionImage(2400, 1200) });
     const { crops } = await ensureRegionCrops(
       round,
       judgmentsOf(region(1, "v01", [0, 0, 2400, 1200])),
       variants,
     );
     expect(crops[0]).toMatchObject({ width_px: 1024, height_px: 512 });
-    const crop = readCrop(crops[0]?.path ?? "", [100, 256]);
+    const crop = readCrop(crops[0]?.path ?? "", [512, 256], [128, 384]);
     expect([crop.widthPx, crop.heightPx]).toEqual([1024, 512]);
-    expect(isNear(crop.colour, RED)).toBe(true);
-    expect(isNear(readCrop(crops[0]?.path ?? "", [900, 256]).colour, BLUE)).toBe(true);
+    // The middle of the crop is the middle of the image, and a point a quarter across is a quarter across.
+    expect(isNear(crop.colours[0], colourAt(1200, 600), 8)).toBe(true);
+    expect(isNear(crop.colours[1], colourAt(300, 900), 8)).toBe(true);
   });
 
-  test("a crop already on disk is reused, and a deleted one is made again", async () => {
-    const { round, variants } = roundWith({ "v01.png": halvesImage(400, 200) });
+  test("a crop already on disk is reused; a deleted or damaged one is made again", async () => {
+    const { round, variants } = roundWith({ "v01.png": positionImage(400, 200) });
     const judgments = judgmentsOf(region(1, "v01", [20, 20, 60, 60]));
     const first = await ensureRegionCrops(round, judgments, variants);
     const path = first.crops[0]?.path ?? "";
-    writeFileSync(path, "kept as it is");
+    const made = readFileSync(path);
+    const writtenAtMs = statSync(path).mtimeMs;
     expect(await ensureRegionCrops(round, judgments, variants)).toEqual(first);
-    expect(readFileSync(path, "utf8")).toBe("kept as it is");
-    rmSync(join(round, "crops"), { recursive: true });
-    expect(await ensureRegionCrops(round, judgments, variants)).toEqual(first);
-    expect(readCrop(path, [10, 10]).colour).toEqual(RED);
+    expect(statSync(path).mtimeMs).toBe(writtenAtMs);
+
+    for (const damage of [
+      () => writeFileSync(path, ""),
+      () => writeFileSync(path, made.subarray(0, 12)),
+      () => rmSync(path),
+    ]) {
+      damage();
+      expect(await ensureRegionCrops(round, judgments, variants)).toEqual(first);
+      expect(readFileSync(path).equals(made)).toBe(true);
+    }
+    // A PNG of the wrong size is not this region's crop either.
+    writeFileSync(path, positionImage(10, 10));
+    await ensureRegionCrops(round, judgments, variants);
+    expect(readFileSync(path).equals(made)).toBe(true);
   });
 
   test("an image that cannot be read costs only its own crops, and the reason says what to check", async () => {
     const { round, variants } = roundWith({
-      "v01.png": halvesImage(400, 200),
+      "v01.png": positionImage(400, 200),
       "v02.png": new TextEncoder().encode("not an image"),
     });
     // A header that reads as a PNG of the right size, with nothing decodable behind it.
-    const damaged = halvesImage(400, 200).slice(0, 40);
-    writeFileSync(join(round, "variants", "v03.png"), damaged);
+    writeFileSync(join(round, "variants", "v03.png"), positionImage(400, 200).slice(0, 40));
     const third: VariantRecord = {
       ...(variants[0] as VariantRecord),
       id: "v03",
       number: 3,
       image: "variants/v03.png",
     };
-    const { crops, missing } = await ensureRegionCrops(
-      round,
-      judgmentsOf(
-        region(1, "v02", [0, 0, 50, 50]),
-        region(2, "v01", [20, 20, 60, 60]),
-        region(3, "v03", [0, 0, 50, 50]),
-        region(4, "ghost", [0, 0, 50, 50]),
-        region(5, "v01", [900, 20, 60, 60]),
-      ),
-      [...variants, third],
+    const judgments = judgmentsOf(
+      region(1, "v02", [0, 0, 50, 50]),
+      region(2, "v01", [20, 20, 60, 60]),
+      region(3, "v03", [0, 0, 50, 50]),
+      region(4, "ghost", [0, 0, 50, 50]),
+      region(5, "v01", [900, 20, 60, 60]),
     );
+    const { crops, missing } = await ensureRegionCrops(round, judgments, [...variants, third]);
     expect(crops.map((crop) => crop.region_id)).toEqual(["region-2"]);
     expect(Object.fromEntries(missing.map((entry) => [entry.region_id, entry.reason]))).toEqual({
       "region-1": expect.stringContaining("variants/v02.png"),
@@ -245,25 +291,60 @@ describe("making the crops of a judged round", () => {
       "region-5": "The region lies outside the image.",
     });
     expect(existsSync(join(round, "crops", "m03-v03.png"))).toBe(false);
+
+    // The damaged image is not decoded again while it stays as it is; a repaired one is.
+    const again = await ensureRegionCrops(round, judgments, [...variants, third]);
+    expect(again.missing.find((entry) => entry.region_id === "region-3")?.reason).toContain(
+      "has not changed since",
+    );
+    writeFileSync(join(round, "variants", "v03.png"), positionImage(400, 200));
+    const repaired = await ensureRegionCrops(round, judgments, [...variants, third]);
+    expect(repaired.crops.map((crop) => crop.region_id)).toEqual(["region-2", "region-3"]);
   });
 
-  test("with no time left nothing is made and the reason says to ask again; the next call makes them", async () => {
-    const { round, variants } = roundWith({ "v01.png": halvesImage(400, 200) });
-    const judgments = judgmentsOf(region(1, "v01", [20, 20, 60, 60]), region(2, "v01", [300, 20, 60, 60]));
+  test("with no time left one crop is still made, the rest say to ask again, and the next call makes them", async () => {
+    const { round, variants } = roundWith({
+      "v01.png": positionImage(400, 200),
+      "v02.png": positionImage(400, 200),
+    });
+    const judgments = judgmentsOf(
+      region(1, "v01", [20, 20, 60, 60]),
+      region(2, "v01", [300, 20, 60, 60]),
+      region(3, "v02", [20, 20, 60, 60]),
+    );
     const outOfTime = await ensureRegionCrops(round, judgments, variants, 0);
-    expect(outOfTime.crops).toEqual([]);
-    expect(outOfTime.missing.map((entry) => entry.reason)).toEqual([
-      expect.stringContaining("get_feedback again"),
-      expect.stringContaining("get_feedback again"),
+    expect(outOfTime.crops.map((crop) => crop.region_id)).toEqual(["region-1"]);
+    expect(outOfTime.missing.map((entry) => [entry.region_id, entry.reason])).toEqual([
+      ["region-2", expect.stringContaining("get_feedback again")],
+      ["region-3", expect.stringContaining("get_feedback again")],
     ]);
-    expect(existsSync(join(round, "crops"))).toBe(false);
     const next = await ensureRegionCrops(round, judgments, variants);
     expect(next.missing).toEqual([]);
-    expect(next.crops).toHaveLength(2);
+    expect(next.crops.map((crop) => crop.region_id)).toEqual(["region-1", "region-2", "region-3"]);
+  });
+
+  test("a crop that would not fit in the time left is not started", async () => {
+    const { round, variants } = roundWith({
+      "v01.png": positionImage(400, 200),
+      "v02.png": positionImage(3000, 3000),
+    });
+    // After the first crop about a second is left: enough for a small crop, not for decoding nine megapixels.
+    const { crops, missing } = await ensureRegionCrops(
+      round,
+      judgmentsOf(
+        region(1, "v01", [20, 20, 60, 60]),
+        region(2, "v02", [0, 0, 3000, 3000]),
+        region(3, "v01", [300, 20, 60, 60]),
+      ),
+      variants,
+      300,
+    );
+    expect(crops.map((crop) => crop.region_id).sort()).toEqual(["region-1", "region-3"]);
+    expect(missing.map((entry) => entry.region_id)).toEqual(["region-2"]);
   });
 
   test("two regions that would share a file name: the second is reported, not overwritten", async () => {
-    const { round, variants } = roundWith({ "v01.png": halvesImage(400, 200) });
+    const { round, variants } = roundWith({ "v01.png": positionImage(400, 200) });
     const { crops, missing } = await ensureRegionCrops(
       round,
       judgmentsOf(region(1, "v01", [20, 20, 60, 60]), { ...region(1, "v01", [300, 20, 60, 60]), id: "twin" }),
@@ -276,7 +357,7 @@ describe("making the crops of a judged round", () => {
   });
 
   test("a round of 12 poster-sized variants and 30 regions is cropped well inside five seconds", async () => {
-    const poster = halvesImage(1080, 1350);
+    const poster = positionImage(1080, 1350);
     const names = Array.from({ length: 12 }, (_, index) => `v${String(index + 1).padStart(2, "0")}`);
     const { round, variants } = roundWith(Object.fromEntries(names.map((name) => [`${name}.png`, poster])));
     const regions = Array.from({ length: 30 }, (_, index) =>
@@ -284,10 +365,8 @@ describe("making the crops of a judged round", () => {
     );
     const startedAtMs = Date.now();
     const { crops, missing } = await ensureRegionCrops(round, judgmentsOf(...regions), variants);
-    const tookMs = Date.now() - startedAtMs;
     expect(missing).toEqual([]);
     expect(crops).toHaveLength(30);
-    expect(statSync(crops[29]?.path ?? "").size).toBeGreaterThan(0);
-    expect(tookMs).toBeLessThan(5000);
+    expect(Date.now() - startedAtMs).toBeLessThan(5000);
   });
 });
