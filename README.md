@@ -85,7 +85,7 @@ All state is plain files that can be committed. Nothing lives only in memory.
 
 Every write validates the whole session afterwards and restores the files if it broke a rule. A damaged folder is reported with the file, the place in it and a suggested fix, on the review page and from the tools. The record shapes are Zod schemas in `src/session/records.ts`; the rules that span files are in `src/session/sessionCheck.ts`. This is contract version 1.1.0, which added `categories.json` (ADR-0006); a 1.0.0 folder opens unchanged. It makes no promise of reading session folders from the harness it came from.
 
-Only the review page writes `categories.json`; the agent reads the list from `open_session` and `start_round` and never edits it. Each judgment carries its own snapshot of its category, so a later edit does not rewrite a judged round.
+Only the review page writes `categories.json`; the agent reads the list from `open_session` and `start_round` and never edits it. Each judgment carries its own snapshot of its category, so a later edit does not rewrite a judged round. A list that version 0.1 kept in the browser's local storage is shown until the folder has its own, and is written to the folder on the next category change.
 
 ## Waiting for the person
 

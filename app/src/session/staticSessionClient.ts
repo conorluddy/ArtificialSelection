@@ -3,7 +3,7 @@ import { createMemorySessionClient, type MemorySession } from "./memorySessionCl
 import type { SessionClient } from "./sessionClient";
 
 // The session client for a page with no server behind it: the project site. Sessions come from one JSON file
-// exported from committed session folders, and images are plain files beside it. Marks, ratings and sending a
+// exported from committed session folders, and images are plain files beside it. Marks, ratings, category edits and sending a
 // round all work, held in memory for as long as the tab is open; nothing is written or sent anywhere.
 
 // === PUBLIC API ===
@@ -46,6 +46,8 @@ export function createStaticSessionClient(
     listSessions: () => withSessions((client) => client.listSessions()),
     fetchSession: (sessionId) => withSessions((client) => client.fetchSession(sessionId)),
     fetchRound: (sessionId, directory) => withSessions((client) => client.fetchRound(sessionId, directory)),
+    putCategories: (sessionId, categories) =>
+      withSessions((client) => client.putCategories(sessionId, categories)),
     putJudgments: (sessionId, directory, judgments) =>
       withSessions((client) => client.putJudgments(sessionId, directory, judgments)),
     judgeRound: (sessionId, directory, personNote) =>

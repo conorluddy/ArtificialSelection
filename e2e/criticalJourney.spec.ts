@@ -1,17 +1,19 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { connectAgent, type ScriptedAgent } from "../src/mcp/testing.js";
 import { solidPng } from "../src/session/testing.js";
 import { collectPageErrors, markRegionAndRate } from "./person.js";
 
 // The round loop, end to end: a scripted agent drives the packaged server through a real MCP client while a
 // person works in a real browser.
-// brief → round 1 rendered and ready → the person marks, rates and sends → feedback → round 2 → the person sees it.
+// brief → round 1 rendered and ready → the person marks, rates and sends → feedback → the person rewords a
+// category → round 2, which the agent starts with that wording → the person sees it.
 
 const SESSION = "e2e-poster";
 const CANVAS = { widthPx: 320, heightPx: 200 };
+const EDITED_GUIDANCE = "Colder and quieter than round 1.";
 
 interface Feedback {
   status: string;
@@ -24,7 +26,7 @@ interface Feedback {
   };
 }
 
-test("an agent and a person take a session through two rounds", async ({ page }) => {
+test("an agent and a person take a session through two rounds", async ({ page, browser }) => {
   const pageErrors = collectPageErrors(page);
   const root = mkdtempSync(join(tmpdir(), "selection-e2e-"));
   const agent = await connectAgent({ root, built: true });
@@ -108,12 +110,57 @@ test("an agent and a person take a session through two rounds", async ({ page })
       judgmentIds = feedback.data.judgments.judgments.map((judgment) => judgment.id);
     });
 
-    await test.step("round 2, made from that judgment, appears for the person", async () => {
-      const variants = await renderRound(agent, root, {
+    const categoriesUrl = () => `${new URL(reviewUrl).origin}/w/${SESSION}/settings/categories`;
+    const categoriesFile = join(root, "selection", SESSION, "categories.json");
+    let sentScreenUrl = "";
+    const editedOrder = ["Typography", "Colour", "Layout", "Imagery", "Tone", "Hierarchy"];
+    await test.step("the person rewords a category and moves it up, which writes the list to the folder", async () => {
+      sentScreenUrl = page.url();
+      await page.goto(categoriesUrl());
+      await expect(activeCategoryNames(page)).toHaveText([
+        "Typography",
+        "Colour",
+        "Layout",
+        "Imagery",
+        "Hierarchy",
+        "Tone",
+      ]);
+      // Nothing has changed yet, so the folder still has no category file.
+      expect(existsSync(categoriesFile)).toBe(false);
+      await page.getByRole("button", { name: "Edit Tone" }).click();
+      await page.getByRole("textbox", { name: "What to look for" }).fill(EDITED_GUIDANCE);
+      await page.getByRole("button", { name: /^Save/ }).click();
+      await expect(activeCategories(page).getByText(EDITED_GUIDANCE)).toBeVisible();
+      // The move buttons only show on hover or focus; the handle's keyboard shortcut is always there.
+      await page.getByRole("button", { name: "Reorder Tone" }).press("Alt+ArrowUp");
+      await expect(activeCategoryNames(page)).toHaveText(editedOrder);
+      const stored = JSON.parse(readFileSync(categoriesFile, "utf8")) as {
+        schema_version: string;
+        categories: { name: string }[];
+      };
+      expect(stored.schema_version).toBe("1.1.0");
+      expect(stored.categories.map((category) => category.name)).toEqual(editedOrder);
+    });
+
+    await test.step("another browser, with nothing stored, shows the same list in the same order", async () => {
+      const otherBrowser = await browser.newContext();
+      const otherPage = await otherBrowser.newPage();
+      await otherPage.goto(categoriesUrl());
+      await expect(activeCategoryNames(otherPage)).toHaveText(editedOrder);
+      await expect(activeCategories(otherPage).getByText(EDITED_GUIDANCE)).toBeVisible();
+      await otherBrowser.close();
+      await page.goto(sentScreenUrl);
+      await expect(page.getByText(/R1 is with the agent/)).toBeVisible();
+    });
+
+    await test.step("round 2 starts with the reworded category, and appears for the person", async () => {
+      const { variants, categories } = await renderRound(agent, root, {
         variantCount: 2,
         respondsTo: judgmentIds,
         colour: [200, 80, 40],
       });
+      expect(categories.map((category) => category.name)).toEqual(editedOrder);
+      expect(categories.find((category) => category.name === "Tone")?.guidance).toBe(EDITED_GUIDANCE);
       // Every round-two variant names the judgments it responds to.
       expect(variants.map((variant) => variant.responds_to)).toEqual([judgmentIds, judgmentIds]);
       await agent.call("ready_round", { session: SESSION, summary: "Heavier headline on the split layout." });
@@ -142,8 +189,14 @@ async function renderRound(
   agent: ScriptedAgent,
   root: string,
   options: { variantCount: number; respondsTo: string[]; colour: [number, number, number] },
-): Promise<{ id: string; responds_to: string[] }[]> {
-  const started = await agent.call<{ round: number }>("start_round", { session: SESSION });
+): Promise<{
+  variants: { id: string; responds_to: string[] }[];
+  categories: { id: string; name: string; guidance: string }[];
+}> {
+  const started = await agent.call<{
+    round: number;
+    categories: { id: string; name: string; guidance: string }[];
+  }>("start_round", { session: SESSION });
   expect(started.isError).toBe(false);
   const variants: { id: string; responds_to: string[] }[] = [];
   for (let number = 1; number <= options.variantCount; number += 1) {
@@ -165,5 +218,14 @@ async function renderRound(
     expect(added.isError).toBe(false);
     variants.push(added.data.variant);
   }
-  return variants;
+  return { variants, categories: started.data.categories };
+}
+
+/** The names in the category settings list, top to bottom. */
+function activeCategoryNames(page: Page) {
+  return activeCategories(page).locator("li > span:nth-of-type(2)");
+}
+
+function activeCategories(page: Page) {
+  return page.getByRole("list", { name: "Active categories" });
 }

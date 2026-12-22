@@ -1,4 +1,7 @@
+import { SESSION_SCHEMA_VERSION } from "@session/contract";
 import type {
+  CategoriesRecord,
+  CategoryRecord,
   JudgmentRecord,
   ReferenceEntry,
   RegionRecord,
@@ -142,6 +145,29 @@ export function fromRegion(region: Region, variantFileId: string): RegionRecord 
     },
     element_label: region.elementLabel,
     created_at: region.createdAt,
+  };
+}
+
+export function toCategory(workspaceId: WorkspaceId, record: CategoryRecord): Category {
+  return {
+    id: asId<CategoryId>(record.id),
+    workspaceId,
+    name: record.name,
+    guidance: record.guidance,
+    isArchived: record.archived,
+  };
+}
+
+/** The whole list as categories.json holds it; the array's order is the person's order. */
+export function fromCategories(categories: readonly Category[]): CategoriesRecord {
+  return {
+    schema_version: SESSION_SCHEMA_VERSION,
+    categories: categories.map(({ id, name, guidance, isArchived }) => ({
+      id,
+      name,
+      guidance,
+      archived: isArchived,
+    })),
   };
 }
 

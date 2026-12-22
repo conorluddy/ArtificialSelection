@@ -10,14 +10,14 @@ import { CategorySettingsScreen } from "./CategorySettingsScreen";
 const workspaceId: WorkspaceId = DEMO_SESSION_ID;
 
 async function openScreen(wrap: <T extends StudioRepository>(repository: T) => T = (r) => r) {
-  const { services } = await openDemoServices();
+  const { services, client } = await openDemoServices();
   const wrapped: StudioServices = { ...services, repository: wrap(services.repository) };
   renderWithServices(
     wrapped,
     <CategorySettingsScreen route={{ name: "categories", workspaceId }} navigate={() => undefined} />,
   );
   await screen.findByRole("list", { name: "Active categories" });
-  return services.repository;
+  return { repository: services.repository, client };
 }
 
 // The fixture's judgments name Typography under another ID; it is matched to the default by name.
@@ -40,9 +40,36 @@ async function createCategory(name: string, guidance: string) {
 }
 
 describe("category settings", () => {
-  test("says the categories are kept in this browser", async () => {
+  test("says the categories are kept in the session folder", async () => {
     await openScreen();
-    expect(screen.getByText(/kept in this browser/)).toBeTruthy();
+    expect(screen.getByText(/kept in the session folder/)).toBeTruthy();
+  });
+
+  test("a change is written to the session's category list", async () => {
+    const { client } = await openScreen();
+    expect(client.sessions.get(workspaceId)?.session.categories).toBeNull();
+    await createCategory("Make it pop", "One strong focal point.");
+    await waitFor(() =>
+      expect(client.sessions.get(workspaceId)?.session.categories?.categories.at(-1)).toEqual({
+        id: expect.any(String),
+        name: "Make it pop",
+        guidance: "One strong focal point.",
+        archived: false,
+      }),
+    );
+  });
+
+  test("a reorder the server refuses is shown, the order stays, and a retry saves it", async () => {
+    const { client } = await openScreen();
+    const before = activeNames();
+    client.failWritesWith = "Disk is full.";
+    fireEvent.click(screen.getByRole("button", { name: `Move ${before[1]} up` }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Disk is full.");
+    expect(activeNames()).toEqual(before);
+    client.failWritesWith = null;
+    fireEvent.click(screen.getByRole("button", { name: /RETRY/ }));
+    await waitFor(() => expect(activeNames().slice(0, 2)).toEqual([before[1], before[0]]));
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   test("a new category joins the end of the list", async () => {
@@ -73,7 +100,7 @@ describe("category settings", () => {
   });
 
   test("keyboard reorder persists the order", async () => {
-    const repository = await openScreen();
+    const { repository } = await openScreen();
     const first = activeNames()[0] ?? "";
     const second = activeNames()[1] ?? "";
     fireEvent.keyDown(screen.getByRole("button", { name: `Reorder ${second}` }), {

@@ -40,6 +40,7 @@ export function readDemoSession(): MemorySession {
       session: DEMO_SESSION_ID,
       brief: read("brief.json"),
       references: read("references/references.json"),
+      categories: null,
       issues: [],
     },
     rounds,
@@ -49,11 +50,12 @@ export function readDemoSession(): MemorySession {
 /** Opened services over the demo session (or `edit`ed copy of it), with saves sent without delay. */
 export async function openDemoServices(
   edit: (session: MemorySession) => void = () => undefined,
+  storage: Pick<Storage, "getItem"> = memoryStorage(),
 ): Promise<{ services: StudioServices; client: MemorySessionClient }> {
   const session = readDemoSession();
   edit(session);
   const client = createMemorySessionClient([session]);
-  const services = createStudioServices(client, DEMO_SESSION_ID, memoryStorage(), 0);
+  const services = createStudioServices(client, DEMO_SESSION_ID, storage, 0);
   unwrap(await services.repository.refresh());
   client.subscribe(
     DEMO_SESSION_ID,

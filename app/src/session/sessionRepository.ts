@@ -1,20 +1,22 @@
-import { DEFAULT_MAX_VARIANTS } from "@session/contract";
-import type { JudgmentsRecord, ReferenceEntry, SessionBrief } from "@session/records";
+import { DEFAULT_CATEGORIES, DEFAULT_MAX_VARIANTS } from "@session/contract";
+import type { CategoriesRecord, JudgmentsRecord, ReferenceEntry, SessionBrief } from "@session/records";
 import { emptyJudgments, ensureJudgmentsEditable } from "@session/roundStatus";
 import type { SessionIssue } from "@session/session.types";
 import { asId, type WorkspaceId } from "../domain/ids";
 import { fail, type Result, succeed } from "../domain/result";
-import type { Judgment, Region, Workspace } from "../domain/studio.types";
-import { type CategoryStore, withCategoriesFromJudgments } from "./categoryStore";
+import type { Category, Judgment, Region, Workspace } from "../domain/studio.types";
+import { withCategoriesFromJudgments } from "./categoryStore";
 import { createJudgmentSaves, type JudgmentSaves } from "./judgmentSaves";
 import type { Mutation, StudioRepository } from "./repository.types";
 import type { SessionClient } from "./sessionClient";
 import {
+  fromCategories,
   fromJudgment,
   fromRegion,
   type LoadedRoundDocument,
   parseVariantId,
   toBrief,
+  toCategory,
   toJudgment,
   toReference,
   toRegion,
@@ -24,7 +26,8 @@ import {
 
 // One open session: the server's documents held in memory, read through the StudioRepository contract.
 // `refresh` reloads from the server (on open and on every change event); edits to a ready round's judgments apply
-// here at once and are saved by JudgmentSaves.
+// here at once and are saved by JudgmentSaves. A category edit is one write of the whole list to categories.json;
+// the list changes here only once the server has accepted it.
 
 // === TYPES ===
 
@@ -40,7 +43,8 @@ export interface SessionRepository extends StudioRepository {
 export interface SessionRepositoryOptions {
   sessionId: WorkspaceId;
   client: SessionClient;
-  categories: CategoryStore;
+  /** A list an older page left in this browser, used until the folder has its own. */
+  legacyCategories?: readonly Category[] | null;
   now?: () => string;
   saveDelayMs?: number;
 }
@@ -48,12 +52,16 @@ export interface SessionRepositoryOptions {
 // === PUBLIC API ===
 
 export function createSessionRepository(options: SessionRepositoryOptions): SessionRepository {
-  const { sessionId, client, categories } = options;
+  const { sessionId, client } = options;
   const now = options.now ?? (() => new Date().toISOString());
   let brief: SessionBrief | null = null;
   let referenceEntries: readonly ReferenceEntry[] = [];
   let rounds: LoadedRoundDocument[] = [];
   let issues: readonly SessionIssue[] = [];
+  let folderCategories: CategoriesRecord | null = null;
+  /** Counts accepted category writes, so a refresh that began before one does not put the older list back. */
+  let categoryWriteCount = 0;
+  let pendingCategoryWrite: Promise<unknown> = Promise.resolve();
 
   const findRound = (directory: string) => rounds.find((round) => round.directory === directory);
   const judgmentsOf = (round: LoadedRoundDocument) => round.judgments ?? emptyJudgments(round.round.number);
@@ -81,7 +89,7 @@ export function createSessionRepository(options: SessionRepositoryOptions): Sess
     );
   /** A snapshot from another browser may name a known category under another ID; match it by name. */
   const allJudgments = () => {
-    const known = categoryList().categories;
+    const known = categoryList();
     const categoryIdOf = (snapshot: { id: string; name: string }) =>
       (
         known.find((category) => category.id === snapshot.id) ??
@@ -97,12 +105,42 @@ export function createSessionRepository(options: SessionRepositoryOptions): Sess
       })),
     );
   };
+  /** The folder's list; without one, the list an older page kept in this browser; without that, the defaults. */
+  const storedCategories = (): readonly Category[] =>
+    folderCategories
+      ? folderCategories.categories.map((record) => toCategory(sessionId, record))
+      : (options.legacyCategories ??
+        DEFAULT_CATEGORIES.map((category) => toCategory(sessionId, { ...category, archived: false })));
   const categoryList = () =>
     withCategoriesFromJudgments(
-      categories.read(),
+      storedCategories(),
       sessionId,
       rounds.flatMap((round) => judgmentsOf(round).judgments.flatMap((judgment) => judgment.category ?? [])),
     );
+
+  /**
+   * Changes the list and writes the whole of it to the folder. Changes run one at a time, each on the list the
+   * one before left, so two made close together both land. A refused write changes nothing here.
+   */
+  const changeCategories = <T>(
+    change: (list: readonly Category[]) => Result<{ list: readonly Category[]; data: T }>,
+  ): Promise<Result<T>> => {
+    const write = pendingCategoryWrite.then(async (): Promise<Result<T>> => {
+      const changed = change(categoryList());
+      if (!changed.ok) {
+        return changed;
+      }
+      const saved = await client.putCategories(sessionId, fromCategories(changed.value.list));
+      if (!saved.ok) {
+        return saved;
+      }
+      folderCategories = saved.value;
+      categoryWriteCount += 1;
+      return succeed(changed.value.data);
+    });
+    pendingCategoryWrite = write;
+    return write;
+  };
 
   /** Applies an edit to a ready round's judgments, then queues the save. */
   const editJudgments = <T>(
@@ -131,6 +169,7 @@ export function createSessionRepository(options: SessionRepositoryOptions): Sess
     issues: () => issues,
 
     async refresh() {
+      const categoryWritesBefore = categoryWriteCount;
       const session = await client.fetchSession(sessionId);
       if (!session.ok) {
         return session;
@@ -155,6 +194,9 @@ export function createSessionRepository(options: SessionRepositoryOptions): Sess
       }
       brief = session.value.brief;
       issues = session.value.issues;
+      if (categoryWriteCount === categoryWritesBefore) {
+        folderCategories = session.value.categories;
+      }
       referenceEntries = session.value.references?.references ?? [];
       rounds = loaded;
       return succeed(undefined);
@@ -175,14 +217,24 @@ export function createSessionRepository(options: SessionRepositoryOptions): Sess
           referenceEntries.map((entry) =>
             toReference(entry, client.referenceImageUrl(sessionId, entry.file)),
           ),
-          categoryList().order,
+          categoryList().map((category) => category.id),
         ),
       );
     },
 
     async updateWorkspace(id, edit) {
-      if (edit.categoryOrder) {
-        categories.write({ ...categoryList(), order: edit.categoryOrder });
+      const { categoryOrder } = edit;
+      if (categoryOrder) {
+        const saved = await changeCategories((list) => {
+          const ordered = categoryOrder.flatMap((id) => list.find((category) => category.id === id) ?? []);
+          return succeed({
+            list: [...ordered, ...list.filter((category) => !ordered.includes(category))],
+            data: undefined,
+          });
+        });
+        if (!saved.ok) {
+          return saved;
+        }
       }
       const workspace = await repository.getWorkspace(id);
       return workspace.ok
@@ -315,7 +367,7 @@ export function createSessionRepository(options: SessionRepositoryOptions): Sess
       if (!parsed || !round) {
         return fail("not-found", `Round of region ${deleted.region.id} is no longer in the session.`);
       }
-      const categoriesById = new Map(categoryList().categories.map((category) => [category.id, category]));
+      const categoriesById = new Map(categoryList().map((category) => [category.id, category]));
       return editJudgments(round, (judgments) => ({
         judgments: {
           ...judgments,
@@ -355,7 +407,7 @@ export function createSessionRepository(options: SessionRepositoryOptions): Sess
         createdAt: existing?.createdAt ?? timestamp,
         updatedAt: timestamp,
       };
-      const category = categoryList().categories.find((candidate) => candidate.id === input.categoryId);
+      const category = categoryList().find((candidate) => candidate.id === input.categoryId);
       return editJudgments(owner.round, (judgments) => ({
         judgments: {
           ...judgments,
@@ -392,25 +444,34 @@ export function createSessionRepository(options: SessionRepositoryOptions): Sess
       if (category.name.trim() === "") {
         return fail("invalid-input", "A category needs a name.");
       }
-      const list = categoryList();
-      const isNew = !list.categories.some((candidate) => candidate.id === category.id);
-      categories.write({
-        categories: isNew ? [...list.categories, category] : replaceById(list.categories, category),
-        order: isNew ? [...list.order, category.id] : list.order,
+      const saved = await changeCategories((list) => {
+        const isNameInUse = list.some(
+          (other) =>
+            other.id !== category.id &&
+            !other.isArchived &&
+            other.name.trim().toLowerCase() === category.name.trim().toLowerCase(),
+        );
+        if (!category.isArchived && isNameInUse) {
+          return fail(
+            "invalid-input",
+            `“${category.name.trim()}” is already a category in use. Rename or archive that one first.`,
+          );
+        }
+        const isNew = !list.some((candidate) => candidate.id === category.id);
+        return succeed({ list: replaceById(list, category), data: isNew });
       });
+      if (!saved.ok) {
+        return saved;
+      }
       return succeed({
         data: category,
-        changes: [{ action: isNew ? "created" : "updated", record: "category", id: category.id }],
+        changes: [{ action: saved.value ? "created" : "updated", record: "category", id: category.id }],
         warnings: [],
       });
     },
 
     async listCategories() {
-      const list = categoryList();
-      const byId = new Map(list.categories.map((category) => [category.id, category]));
-      const ordered = list.order.flatMap((id) => byId.get(id) ?? []);
-      const unordered = list.categories.filter((category) => !list.order.includes(category.id));
-      return succeed([...ordered, ...unordered]);
+      return succeed(categoryList());
     },
   };
   return repository;

@@ -60,7 +60,7 @@ export interface NewJudgment {
 
 export interface StudioRepository {
   getWorkspace(id: WorkspaceId): Promise<Result<Workspace>>;
-  /** Category order is kept in this browser. */
+  /** Category order is written to the session folder; a refused write leaves the order as it was. */
   updateWorkspace(id: WorkspaceId, edit: WorkspaceEdit): Promise<Result<Mutation<Workspace>>>;
 
   /** Oldest first. */
@@ -87,7 +87,7 @@ export interface StudioRepository {
     query: { workspaceId: WorkspaceId } | { regionId: RegionId },
   ): Promise<Result<readonly Judgment[]>>;
 
-  /** New categories join the end of the order. Archive is `isArchived`; rename keeps the ID. Kept in this browser. */
+  /** New categories join the end of the order. Archive is `isArchived`; rename keeps the ID. Written to the session folder. */
   saveCategory(category: Category): Promise<Result<Mutation<Category>>>;
   /** In the session's category order, archived ones included. */
   listCategories(workspaceId: WorkspaceId): Promise<Result<readonly Category[]>>;

@@ -93,6 +93,20 @@ test("a visitor lands in the committed round and can judge and send it, all in t
     await expect(page.getByText(/R1 is with the agent/)).toBeVisible();
   });
 
+  await test.step("a category can be reworded with no server, and the change stays in the tab", async () => {
+    const guidance = "Warmer than the references.";
+    const activeCategories = page.getByRole("list", { name: "Active categories" });
+    await page.goto(`${origin}${BASE}/w/launch-poster/settings/categories`);
+    await expect(page.getByText("In this demo, changes stay in this tab.")).toBeVisible();
+    await page.getByRole("button", { name: "Edit Tone" }).click();
+    await page.getByRole("textbox", { name: "What to look for" }).fill(guidance);
+    await page.getByRole("button", { name: /^Save/ }).click();
+    await expect(activeCategories.getByText(guidance)).toBeVisible();
+    await page.reload();
+    await expect(activeCategories.getByText(/overall mood/)).toBeVisible();
+    await expect(activeCategories.getByText(guidance)).toHaveCount(0);
+  });
+
   // The 404 that carries a deep link is how GitHub Pages serves it; the browser reports it as a failed load.
   expect(pageErrors.filter((message) => !message.includes("404"))).toEqual([]);
 });

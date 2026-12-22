@@ -1,6 +1,13 @@
 import { describe, expect, test } from "vitest";
-import { asId, type JudgmentId, type RegionId, type RoundId, type VariantId } from "../domain/ids";
-import { DEMO_SESSION_ID, openDemoServices, unwrap } from "./testing";
+import {
+  asId,
+  type CategoryId,
+  type JudgmentId,
+  type RegionId,
+  type RoundId,
+  type VariantId,
+} from "../domain/ids";
+import { DEMO_SESSION_ID, memoryStorage, openDemoServices, unwrap } from "./testing";
 
 const regionId = asId<RegionId>("m-03");
 const rect = { xPx: 10, yPx: 10, widthPx: 100, heightPx: 50 };
@@ -145,5 +152,172 @@ describe("session repository", () => {
     expect(
       unwrap(await services.repository.listRegions({ variantId: asId<VariantId>("02-v02") })),
     ).toHaveLength(1);
+  });
+});
+
+describe("the session's categories", () => {
+  const DEFAULT_IDS = ["typography", "colour", "layout", "imagery", "hierarchy", "tone"];
+  const folderList = {
+    schema_version: "1.1.0",
+    categories: [
+      { id: "tone", name: "Tone", guidance: "Quiet.", archived: false },
+      { id: "old", name: "Old", guidance: "", archived: true },
+      { id: "typography", name: "Typography", guidance: "Serif only.", archived: false },
+    ],
+  };
+  const newCategory = {
+    id: asId<CategoryId>("pop"),
+    workspaceId: DEMO_SESSION_ID,
+    name: "Make it pop",
+    guidance: "One focal point.",
+    isArchived: false,
+  };
+  const listed = async (repository: Awaited<ReturnType<typeof openDemoServices>>["services"]["repository"]) =>
+    unwrap(await repository.listCategories(DEMO_SESSION_ID));
+  const storedIn = (client: Awaited<ReturnType<typeof openDemoServices>>["client"]) =>
+    client.sessions.get(DEMO_SESSION_ID)?.session.categories ?? null;
+
+  /** What a page before contract 1.1.0 left in local storage for this session. */
+  function legacyStorage() {
+    const storage = memoryStorage();
+    const category = (id: string, name: string) => ({
+      id,
+      workspaceId: DEMO_SESSION_ID,
+      name,
+      guidance: `About ${name}.`,
+      isArchived: false,
+    });
+    storage.setItem(
+      `artificialselection:categories:${DEMO_SESSION_ID}`,
+      JSON.stringify({
+        categories: [category("typography", "Typography"), category("mine", "Mine")],
+        order: ["mine", "typography"],
+      }),
+    );
+    return storage;
+  }
+
+  test("a folder with no category file shows the default list and writes nothing", async () => {
+    const { services, client } = await openDemoServices();
+    expect((await listed(services.repository)).map((category) => category.id)).toEqual(DEFAULT_IDS);
+    expect(unwrap(await services.repository.getWorkspace(DEMO_SESSION_ID)).categoryOrder).toEqual(
+      DEFAULT_IDS,
+    );
+    expect(storedIn(client)).toBeNull();
+  });
+
+  test("the list comes from the folder, in its order, archived ones included", async () => {
+    const { services } = await openDemoServices((session) => {
+      session.session.categories = folderList;
+    });
+    expect(
+      (await listed(services.repository)).map(({ id, guidance, isArchived }) => [id, guidance, isArchived]),
+    ).toEqual([
+      ["tone", "Quiet.", false],
+      ["old", "", true],
+      ["typography", "Serif only.", false],
+    ]);
+  });
+
+  test("a new category and a reorder are each written to the folder as the whole list", async () => {
+    const { services, client } = await openDemoServices();
+    unwrap(await services.repository.saveCategory(newCategory));
+    expect(storedIn(client)?.categories.map((category) => category.id)).toEqual([...DEFAULT_IDS, "pop"]);
+    expect(storedIn(client)?.schema_version).toBe("1.1.0");
+    const order = ["pop", ...DEFAULT_IDS].map((id) => asId<CategoryId>(id));
+    unwrap(await services.repository.updateWorkspace(DEMO_SESSION_ID, { categoryOrder: order }));
+    expect(storedIn(client)?.categories.map((category) => category.id)).toEqual(order);
+    expect((await listed(services.repository)).map((category) => category.id)).toEqual(order);
+  });
+
+  test("two changes made at once both land: the second is applied to what the first left", async () => {
+    const { services, client } = await openDemoServices();
+    const tone = (await listed(services.repository)).find((category) => category.id === "tone");
+    const order = ["tone", ...DEFAULT_IDS.filter((id) => id !== "tone")].map((id) => asId<CategoryId>(id));
+    const [reworded, reordered] = await Promise.all([
+      services.repository.saveCategory({ ...(tone ?? newCategory), guidance: "Colder." }),
+      services.repository.updateWorkspace(DEMO_SESSION_ID, { categoryOrder: order }),
+    ]);
+    expect([reworded.ok, reordered.ok]).toEqual([true, true]);
+    expect(storedIn(client)?.categories[0]).toMatchObject({ id: "tone", guidance: "Colder." });
+  });
+
+  test("a list an older page kept in this browser is shown, then written on the first change", async () => {
+    const { services, client } = await openDemoServices(undefined, legacyStorage());
+    expect((await listed(services.repository)).map((category) => category.id)).toEqual([
+      "mine",
+      "typography",
+    ]);
+    expect(storedIn(client)).toBeNull();
+    unwrap(await services.repository.saveCategory(newCategory));
+    expect(storedIn(client)?.categories).toEqual([
+      { id: "mine", name: "Mine", guidance: "About Mine.", archived: false },
+      { id: "typography", name: "Typography", guidance: "About Typography.", archived: false },
+      { id: "pop", name: "Make it pop", guidance: "One focal point.", archived: false },
+    ]);
+  });
+
+  test("the folder's list wins over one kept in this browser", async () => {
+    const { services } = await openDemoServices((session) => {
+      session.session.categories = folderList;
+    }, legacyStorage());
+    expect((await listed(services.repository)).map((category) => category.id)).toEqual([
+      "tone",
+      "old",
+      "typography",
+    ]);
+  });
+
+  test("a refused write is reported and the list stays as it was", async () => {
+    const { services, client } = await openDemoServices();
+    client.failWritesWith = "Disk full";
+    const saved = await services.repository.saveCategory(newCategory);
+    expect(saved.ok ? null : saved.error.message).toBe("Disk full");
+    const reordered = await services.repository.updateWorkspace(DEMO_SESSION_ID, {
+      categoryOrder: [...DEFAULT_IDS].reverse().map((id) => asId<CategoryId>(id)),
+    });
+    expect(reordered.ok).toBe(false);
+    expect((await listed(services.repository)).map((category) => category.id)).toEqual(DEFAULT_IDS);
+    expect(storedIn(client)).toBeNull();
+  });
+
+  test("a category may not take the name of another one in use", async () => {
+    const { services, client } = await openDemoServices();
+    const refused = await services.repository.saveCategory({ ...newCategory, name: " colour " });
+    expect(refused.ok ? null : refused.error.code).toBe("invalid-input");
+    expect(storedIn(client)).toBeNull();
+  });
+
+  test("editing a category leaves the snapshots on a judged round alone", async () => {
+    const { services, client } = await openDemoServices();
+    const judgedBefore = structuredClone(client.sessions.get(DEMO_SESSION_ID)?.rounds[0]?.judgments);
+    const snapshotBefore = unwrap(await services.repository.listRounds(DEMO_SESSION_ID))[1]?.inputs
+      .selectedJudgments[0]?.category;
+    expect(snapshotBefore?.name).toBe("Typography");
+    const typography = (await listed(services.repository)).find((category) => category.name === "Typography");
+    unwrap(
+      await services.repository.saveCategory({
+        ...(typography ?? newCategory),
+        name: "Type",
+        guidance: "Reworded after the round was sent.",
+      }),
+    );
+    unwrap(await services.repository.saves.flush());
+    unwrap(await services.repository.refresh());
+    expect(client.putLog).toEqual([]);
+    expect(client.sessions.get(DEMO_SESSION_ID)?.rounds[0]?.judgments).toEqual(judgedBefore);
+    expect(
+      unwrap(await services.repository.listRounds(DEMO_SESSION_ID))[1]?.inputs.selectedJudgments[0]?.category,
+    ).toEqual(snapshotBefore);
+  });
+
+  test("a refresh picks up a list written from another browser", async () => {
+    const { services, client } = await openDemoServices();
+    const session = client.sessions.get(DEMO_SESSION_ID);
+    if (session) {
+      session.session.categories = folderList;
+    }
+    unwrap(await services.repository.refresh());
+    expect((await listed(services.repository))[0]).toMatchObject({ id: "tone", guidance: "Quiet." });
   });
 });
