@@ -57,6 +57,18 @@
   color: var(--sel-signal-negative, var(--sel-text-primary));
 }
 
+.topBarLink {
+  font-family: var(--font-sel-mono);
+  font-size: var(--sel-font-size-label);
+  letter-spacing: var(--sel-tracking-label);
+  color: var(--sel-text-secondary);
+  text-decoration: none;
+}
+
+.topBarLink:hover {
+  color: var(--sel-text-primary);
+}
+
 .siteNotice {
   margin: 0;
   padding: 8px 14px;
