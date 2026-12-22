@@ -1,7 +1,7 @@
 ---
 id: PRD-0002
 title: get_feedback shows the agent what was marked
-status: approved
+status: shipped
 date: "2026-12-21"
 ---
 
