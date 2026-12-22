@@ -18,6 +18,25 @@
   color: var(--sel-text-secondary);
 }
 
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.presetsLegend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-family: var(--font-sel-mono);
+  font-size: var(--sel-font-size-label);
+  letter-spacing: var(--sel-tracking-label);
+  color: var(--sel-text-tertiary);
+}
+
 .actions {
   display: flex;
   justify-content: flex-end;
