@@ -3,6 +3,7 @@
 //
 // <root>/selection/<session>/
 //   brief.json                       SessionBrief
+//   categories.json                  CategoriesRecord (written by the review page; absent means the defaults)
 //   references/references.json       ReferenceManifest, plus the copied files it lists
 //   rounds/<NN>/round.json           RoundRecord
 //   rounds/<NN>/variants/<id>.json   VariantRecord, beside its image
@@ -11,12 +12,14 @@
 // Field names are snake_case. Timestamps are ISO 8601 strings. The record shapes are in records.ts; this file
 // holds only constants, so the review page can import it without the schema library.
 
-export const SESSION_SCHEMA_VERSION = "1.0.0";
+/** 1.1.0 added categories.json. Any 1.x folder is read; one without the file has the default categories. */
+export const SESSION_SCHEMA_VERSION = "1.1.0";
 export const DEFAULT_MAX_VARIANTS = 12;
 
 export const SESSION_PATHS = {
   root: "selection",
   brief: "brief.json",
+  categories: "categories.json",
   references: "references",
   referenceManifest: "references/references.json",
   rounds: "rounds",
@@ -24,6 +27,43 @@ export const SESSION_PATHS = {
   variants: "variants",
   judgmentsFile: "judgments.json",
 } as const;
+
+/**
+ * The categories a session has until the person changes them. The review page shows the first four when a
+ * region is marked, so the order matters.
+ */
+export const DEFAULT_CATEGORIES: readonly { id: string; name: string; guidance: string }[] = [
+  {
+    id: "typography",
+    name: "Typography",
+    guidance: "Look at typeface, scale, weight, line breaks and hierarchy.",
+  },
+  {
+    id: "colour",
+    name: "Colour",
+    guidance: "Look at palette, contrast, balance and how colour directs attention.",
+  },
+  {
+    id: "layout",
+    name: "Layout",
+    guidance: "Look at composition, alignment, margins, rhythm, density and breathing room.",
+  },
+  {
+    id: "imagery",
+    name: "Imagery",
+    guidance: "Look at subject, crop, treatment, texture and how it supports the message.",
+  },
+  {
+    id: "hierarchy",
+    name: "Hierarchy",
+    guidance: "Look at what reads first, second and third, and whether that order matches what matters.",
+  },
+  {
+    id: "tone",
+    name: "Tone",
+    guidance: "Look at the overall mood and whether it matches the direction in the brief.",
+  },
+];
 
 /** A session folder name; also what the tools accept as `session`. */
 export const SESSION_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,79}$/;

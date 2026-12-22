@@ -3,7 +3,12 @@ import type { CallToolResult, McpServer, ServerContext } from "@modelcontextprot
 import * as z from "zod";
 import { sessionUrl } from "../server/httpServer.js";
 import { SESSION_PATHS } from "../session/contract.js";
-import { describeSession, listSessions } from "../session/describeSession.js";
+import {
+  activeCategories,
+  describeSession,
+  listSessions,
+  readCategories,
+} from "../session/describeSession.js";
 import { type Feedback, waitForFeedback } from "../session/feedback.js";
 import {
   briefInputSchema,
@@ -131,7 +136,10 @@ export function registerTools(server: McpServer, dependencies: ToolDependencies)
     ({ session }) =>
       withContext((context) =>
         toolResultFrom(startNextRound(context, session), (started) => ({
-          data: started,
+          data: {
+            ...started,
+            categories: activeCategories(readCategories(sessionDirectoryFor(context.rootDirectory, session))),
+          },
           guidance: roundGuidance(started.round, started.max_variants),
         })),
       ),
@@ -254,6 +262,7 @@ function describeOpenedSession(
     url: sessionUrl(reviewOrigin, opened.session),
     brief: opened.brief,
     references,
+    categories: activeCategories(description.categories),
     rounds: description.rounds.length,
     latest_round: latest
       ? { number: latest.number, status: latest.status, variant_count: latest.variant_count }

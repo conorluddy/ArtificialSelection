@@ -2,6 +2,7 @@ import { existsSync, type FSWatcher, readFileSync, realpathSync, statSync, watch
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, join, sep } from "node:path";
 import { API_PREFIX, WRITE_HEADER } from "../product.js";
+import { putCategories } from "../session/categoryWrites.js";
 import {
   ROUND_DIRECTORY_PATTERN,
   SAFE_FILE_NAME_PATTERN,
@@ -17,10 +18,11 @@ import { type StudioContext, sessionDirectoryFor } from "../session/sessionOpera
 
 // The session endpoints the review page uses: read the session folder, stream changes, record the person's
 // judgments. The agent writes variants through the MCP tools; this side only reads them and writes
-// judgments.json and round.json.
+// judgments.json, round.json and categories.json.
 //
 //   GET  /__selection/sessions                                    every session, newest first
 //   GET  /__selection/sessions/:session                           brief, references, rounds, issues
+//   PUT  /__selection/sessions/:session/categories                replace the person's category list
 //   GET  /__selection/sessions/:session/events                    server-sent `change` events
 //   GET  /__selection/sessions/:session/references/:file          a reference image
 //   GET  /__selection/sessions/:session/rounds/:NN                round, variants, judgments
@@ -40,6 +42,7 @@ const IMAGE_TYPES: Record<string, string> = {
   ".svg": "image/svg+xml",
 };
 const SESSIONS_SEGMENT = "sessions";
+const CATEGORIES_SEGMENT = "categories";
 
 // === PUBLIC API ===
 
@@ -98,6 +101,14 @@ function routeSession(exchange: Exchange, session: string, rest: string[]) {
   if (area === undefined && isGet) {
     return sendJson(exchange, 200, describeSession(directory));
   }
+  if (area === CATEGORIES_SEGMENT && name === undefined) {
+    return receiveWrite(exchange, "PUT", (body) => {
+      const saved = putCategories(directory, body);
+      return saved.ok
+        ? sendJson(exchange, 200, { categories: saved.value })
+        : sendError(exchange, saved.error);
+    });
+  }
   if (area === "events" && name === undefined && isGet) {
     return streamEvents(exchange, directory, session);
   }
@@ -140,7 +151,13 @@ function routeWrite(
   place: { sessionDirectory: string; roundDirectory: string; roundName: string },
   action: "judgments" | "judge",
 ) {
-  const expectedMethod = action === "judgments" ? "PUT" : "POST";
+  receiveWrite(exchange, action === "judgments" ? "PUT" : "POST", (body) =>
+    writeToRound(exchange, place, action, body),
+  );
+}
+
+/** Every write: checks the method and the write header, reads a JSON body, then runs `write` with it. */
+function receiveWrite(exchange: Exchange, expectedMethod: "PUT" | "POST", write: (body: unknown) => void) {
   if (exchange.method !== expectedMethod) {
     return sendProblem(exchange, 405, "METHOD_NOT_ALLOWED", `Use ${expectedMethod}.`);
   }
@@ -148,9 +165,18 @@ function routeWrite(
     return sendProblem(exchange, 403, "FORBIDDEN", `Missing ${WRITE_HEADER}: 1 header.`);
   }
   readBody(exchange.request, (body) => {
+    if (body === undefined) {
+      return sendProblem(exchange, 413, "INVALID_ARGUMENT", "Request body too large.");
+    }
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(body);
+    } catch {
+      return sendProblem(exchange, 400, "INVALID_ARGUMENT", "The body must be JSON.");
+    }
     // This runs after the request handler has returned, so nothing above it catches what it throws.
     try {
-      writeToRound(exchange, place, action, body);
+      write(parsed);
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       sendProblem(exchange, 500, "STUDIO_SERVER_ERROR", `The write failed unexpectedly: ${reason}`, true);
@@ -162,17 +188,8 @@ function writeToRound(
   exchange: Exchange,
   place: { sessionDirectory: string; roundDirectory: string; roundName: string },
   action: "judgments" | "judge",
-  body: string | undefined,
+  parsed: unknown,
 ) {
-  if (body === undefined) {
-    return sendProblem(exchange, 413, "INVALID_ARGUMENT", "Request body too large.");
-  }
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(body);
-  } catch {
-    return sendProblem(exchange, 400, "INVALID_ARGUMENT", "The body must be JSON.");
-  }
   // Read the round now, not when the request began: another request may have sent it while this body arrived.
   const round = readRound(place.roundDirectory);
   if (!round) {

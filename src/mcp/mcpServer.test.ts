@@ -14,6 +14,12 @@ const BRIEF = {
 };
 
 // Renderers the agent might reach for. None may be named in anything the agent reads: it is told method, not tools.
+const DEFAULT_CATEGORY_IDS = ["typography", "colour", "layout", "imagery", "hierarchy", "tone"];
+/** What the agent sees after the person's edit: in their order, without the archived one. */
+const EDITED_CATEGORIES = [
+  { id: "tone", name: "Tone", guidance: "Quieter than the last round." },
+  { id: "typography", name: "Typography", guidance: "Serif only." },
+];
 const RENDERER_NAMES =
   /\b(svg|satori|typst|canvaskit|skia|playwright|puppeteer|chromium|plutobook|resvg|rsvg|inkscape|sharp|jimp|imagemagick|magick|libvips|vips|g'?mic|rough\.?js|p5|fontsource|opentype|harfbuzz|fonttools|cairo|pillow|ffmpeg|blender|figma|photoshop)\b/i;
 
@@ -76,13 +82,18 @@ describe("a session over MCP", () => {
   let variantsPath = "";
 
   test("open_session creates the session and returns the review URL; repeating it changes nothing", async () => {
-    const opened = await agent.call<{ created: boolean; url: string; path: string; rounds: number }>(
-      "open_session",
-      {
-        session: "poster",
-        brief: BRIEF,
-      },
-    );
+    const opened = await agent.call<{
+      created: boolean;
+      url: string;
+      path: string;
+      rounds: number;
+      categories: { id: string; guidance: string }[];
+    }>("open_session", {
+      session: "poster",
+      brief: BRIEF,
+    });
+    expect(opened.data.categories.map((category) => category.id)).toEqual(DEFAULT_CATEGORY_IDS);
+    expect(opened.data.categories[0]?.guidance).toMatch(/typeface/);
     expect(opened).toMatchObject({
       isError: false,
       data: { created: true, path: join(root, "selection/poster"), rounds: 0 },
@@ -135,9 +146,14 @@ describe("a session over MCP", () => {
   });
 
   test("start_round returns where to write images, with round-size guidance for a first round", async () => {
-    const started = await agent.call<{ round: number; variants_path: string }>("start_round", {
+    const started = await agent.call<{
+      round: number;
+      variants_path: string;
+      categories: { id: string }[];
+    }>("start_round", {
       session: "poster",
     });
+    expect(started.data.categories.map((category) => category.id)).toEqual(DEFAULT_CATEGORY_IDS);
     expect(started.data).toMatchObject({
       round: 1,
       max_variants: 4,
@@ -259,8 +275,34 @@ describe("a session over MCP", () => {
     expect(feedback.guidance).toMatch(/Never invent/);
   });
 
+  test("a category the person edits between rounds reaches the agent, and it is told to leave the file alone", async () => {
+    const categories = {
+      schema_version: "1.1.0",
+      categories: [
+        { id: "tone", name: "Tone", guidance: "Quieter than the last round.", archived: false },
+        { id: "colour", name: "Colour", guidance: "Unused.", archived: true },
+        { id: "typography", name: "Typography", guidance: "Serif only.", archived: false },
+      ],
+    };
+    const saved = await fetch(`${new URL(reviewUrl).origin}/__selection/sessions/poster/categories`, {
+      method: "PUT",
+      headers: { [WRITE_HEADER]: "1", "content-type": "application/json" },
+      body: JSON.stringify(categories),
+    });
+    expect(saved.status).toBe(200);
+    const reopened = await agent.call<{ categories: unknown[]; issues: unknown[] }>("open_session", {
+      session: "poster",
+    });
+    expect(reopened.data.categories).toEqual(EDITED_CATEGORIES);
+    expect(reopened.data.issues).toEqual([]);
+    expect(agent.client.getInstructions()).toMatch(/never edit categories\.json/);
+  });
+
   test("round two narrows, and a variant may cite only real judgments", async () => {
-    const started = await agent.call<{ variants_path: string }>("start_round", { session: "poster" });
+    const started = await agent.call<{ variants_path: string; categories: unknown[] }>("start_round", {
+      session: "poster",
+    });
+    expect(started.data.categories).toEqual(EDITED_CATEGORIES);
     expect(started.guidance).toMatch(/3 to 6/);
     expect(started.guidance).toMatch(/Keep the source/);
     expect(started.guidance).toMatch(/saved source/);

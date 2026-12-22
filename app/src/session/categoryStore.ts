@@ -1,3 +1,4 @@
+import { DEFAULT_CATEGORIES } from "@session/contract";
 import { asId, type CategoryId, type WorkspaceId } from "../domain/ids";
 import type { Category } from "../domain/studio.types";
 
@@ -20,30 +21,6 @@ export interface CategoryStore {
 export type KeyValueStorage = Pick<Storage, "getItem" | "setItem">;
 
 // === PUBLIC API ===
-
-/** The four categories every session starts with. */
-export const DEFAULT_CATEGORIES: readonly { id: string; name: string; guidance: string }[] = [
-  {
-    id: "typography",
-    name: "Typography",
-    guidance: "Look at typeface, scale, weight, line breaks and hierarchy.",
-  },
-  {
-    id: "colour",
-    name: "Colour",
-    guidance: "Look at palette, contrast, balance and how colour directs attention.",
-  },
-  {
-    id: "spacing",
-    name: "Spacing",
-    guidance: "Look at margins, alignment, rhythm, density and breathing room.",
-  },
-  {
-    id: "imagery",
-    name: "Imagery",
-    guidance: "Look at subject, crop, treatment, texture and how it supports the message.",
-  },
-];
 
 export function createCategoryStore(
   workspaceId: WorkspaceId,

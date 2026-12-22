@@ -16,17 +16,17 @@ The loop:
 7. get_feedback. It returns "pending" until they send the round; call it again, or wait for them to tell you.
 8. start_round again and act on the judgments. Stop when the person says they are done, and name the variant they chose by round and id.
 
-Everything is kept in the session folder. Write images into a round's variants folder; leave every other file to these tools.`;
+Everything is kept in the session folder. Write images into a round's variants folder; leave every other file to these tools. open_session and start_round return the person's categories: what they look at, in their words. Design towards each one's guidance, and never edit categories.json.`;
 
 // === TOOL DESCRIPTIONS ===
 
 export const TOOL_DESCRIPTIONS = {
   open_session:
-    "Create a design session from a brief, or reopen an existing one by name. Call this first: when the person wants design directions for a brief, or wants to continue an earlier session. Returns the session folder, the review URL to give the person, and where the session stands. Safe to repeat: the same name and brief change nothing; a different brief for an existing name is refused.",
+    "Create a design session from a brief, or reopen an existing one by name. Call this first: when the person wants design directions for a brief, or wants to continue an earlier session. Returns the session folder, the review URL to give the person, the person's categories and where the session stands. Safe to repeat: the same name and brief change nothing; a different brief for an existing name is refused.",
   add_reference:
     "Copy a reference file the person gave you (a logo, a palette, an example they like) into the session. role is `fixed` when it must appear unaltered in every variant, `guide` when it only steers the look. note is the person's own words about it, verbatim; never put your own observations there. Call it again with the same file to record their note later. Ask the person for a missing reference rather than inventing one.",
   start_round:
-    "Open the next round for rendering. Call it after open_session for the first round, and after get_feedback returns judgments for each later round. Returns the folder to write this round's images into, the canvas size and the limit on variants. Refused until the previous round has been judged.",
+    "Open the next round for rendering. Call it after open_session for the first round, and after get_feedback returns judgments for each later round. Returns the folder to write this round's images into, the canvas size, the limit on variants and the person's categories with their guidance as it stands now. Refused until the previous round has been judged.",
   add_variant:
     "Register one rendered image as a variant of the round you are rendering. Call it once per image, as each is finished: the person sees it appear. The image must be a PNG, JPEG or WebP at exactly the brief's canvas size; one outside the round's folder is copied in. Record how it was made (tool, settings, seed) and, from round two on, the IDs of the judgments it responds to. Pass an existing id to replace a variant you re-rendered.",
   ready_round:

@@ -66,6 +66,37 @@ export const referenceManifestSchema = z.strictObject({
   references: z.array(referenceEntrySchema),
 });
 
+// === CATEGORIES ===
+
+/** One thing the person looks at, in their words. Archived ones stay in the list but are no longer offered. */
+export const categoryRecordSchema = z.strictObject({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  /** What to look at under this category; the agent designs towards it. */
+  guidance: z.string(),
+  archived: z.boolean(),
+});
+
+/** The person's category list. The array's order is the order they are offered in. */
+export const categoriesRecordSchema = z.strictObject({
+  schema_version: schemaVersion,
+  categories: z
+    .array(categoryRecordSchema)
+    .refine((categories) => hasNoRepeats(categories.map(({ id }) => id)), "category IDs must not repeat")
+    // An archived category may share a name with one in use: the person can archive "Layout" and start another.
+    .refine(
+      (categories) =>
+        hasNoRepeats(
+          categories.filter(({ archived }) => !archived).map(({ name }) => name.trim().toLowerCase()),
+        ),
+      "names of categories that are not archived must not repeat, whatever their case",
+    ),
+});
+
+function hasNoRepeats(values: string[]): boolean {
+  return new Set(values).size === values.length;
+}
+
 // === ROUNDS ===
 
 const roundBase = {
@@ -221,6 +252,8 @@ export type SessionBrief = z.infer<typeof sessionBriefSchema>;
 export type ReferenceRole = z.infer<typeof referenceRoleSchema>;
 export type ReferenceEntry = z.infer<typeof referenceEntrySchema>;
 export type ReferenceManifest = z.infer<typeof referenceManifestSchema>;
+export type CategoryRecord = z.infer<typeof categoryRecordSchema>;
+export type CategoriesRecord = z.infer<typeof categoriesRecordSchema>;
 export type RenderingRound = z.infer<typeof renderingRoundSchema>;
 export type ReadyRound = z.infer<typeof readyRoundSchema>;
 export type JudgedRound = z.infer<typeof judgedRoundSchema>;

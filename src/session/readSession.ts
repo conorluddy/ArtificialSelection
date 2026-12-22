@@ -3,6 +3,7 @@ import { basename, join, relative, sep } from "node:path";
 import type * as z from "zod";
 import { ROUND_DIRECTORY_PATTERN, SESSION_PATHS } from "./contract.js";
 import {
+  categoriesRecordSchema,
   judgmentsRecordSchema,
   referenceManifestSchema,
   roundRecordSchema,
@@ -34,6 +35,7 @@ export function readSession(sessionDirectory: string): { session: LoadedSession;
       id: basename(sessionDirectory),
       brief: undefined,
       references: undefined,
+      categories: undefined,
       referenceFiles: new Map(),
       rounds: [],
     };
@@ -78,6 +80,7 @@ function readSessionFolder(sessionDirectory: string): { session: LoadedSession; 
     id: basename(sessionDirectory),
     brief: read(SESSION_PATHS.brief, sessionBriefSchema),
     references: read(SESSION_PATHS.referenceManifest, referenceManifestSchema),
+    categories: read(SESSION_PATHS.categories, categoriesRecordSchema),
     referenceFiles: hashReferenceFiles(join(sessionDirectory, SESSION_PATHS.references)),
     rounds: roundDirectories
       .filter((name) => ROUND_DIRECTORY_PATTERN.test(name))
