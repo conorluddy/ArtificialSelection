@@ -1,9 +1,9 @@
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { connectAgent, type ScriptedAgent } from "../src/mcp/testing.js";
-import { solidPng } from "../src/session/testing.js";
 import { collectPageErrors, markRegionAndRate } from "./person.js";
 
 // The round loop, end to end: a scripted agent drives the packaged server through a real MCP client while a
@@ -21,9 +21,25 @@ interface Feedback {
   person_note: string | null;
   judgments: {
     locked: boolean;
-    regions: { variant_id: string }[];
+    regions: { id: string; variant_id: string; rect: Rect }[];
     judgments: { id: string; rating: number; note: string | null; category: { name: string } | null }[];
   };
+  crops: {
+    region_id: string;
+    variant_id: string;
+    path: string;
+    width_px: number;
+    height_px: number;
+    shows: Rect;
+  }[];
+  crops_missing: unknown[];
+}
+
+interface Rect {
+  x_px: number;
+  y_px: number;
+  width_px: number;
+  height_px: number;
 }
 
 test("an agent and a person take a session through two rounds", async ({ page, browser }) => {
@@ -52,7 +68,7 @@ test("an agent and a person take a session through two rounds", async ({ page, b
     await test.step("the person waits for round 1 while the agent renders it", async () => {
       await page.goto(reviewUrl);
       await expect(page.getByText(/preparing the first round/)).toBeVisible();
-      await renderRound(agent, root, { variantCount: 3, respondsTo: [], colour: [40, 60, 200] });
+      await renderRound(agent, root, { variantCount: 3, respondsTo: [] });
       const ready = await agent.call("ready_round", {
         session: SESSION,
         summary: "Three layouts to find the structure.",
@@ -107,6 +123,30 @@ test("an agent and a person take a session through two rounds", async ({ page, b
         }),
       ]);
       expect(feedback.guidance).toContain("responds_to");
+      await test.step("the agent is handed a crop of what the person marked", () => {
+        const [region] = feedback.data.judgments.regions;
+        const [crop] = feedback.data.crops;
+        expect(feedback.data.crops_missing).toEqual([]);
+        expect(crop).toMatchObject({ region_id: region?.id, variant_id: "v02" });
+        expect(crop?.path).toBe(join(root, "selection", SESSION, "rounds/01/crops/m01-v02.png"));
+        // The crop covers the marked rectangle, with some of what is around it.
+        const marked = region?.rect ?? { x_px: 0, y_px: 0, width_px: 0, height_px: 0 };
+        const shown = crop?.shows ?? marked;
+        expect(shown.x_px).toBeLessThanOrEqual(marked.x_px);
+        expect(shown.y_px).toBeLessThanOrEqual(marked.y_px);
+        expect(shown.width_px).toBeGreaterThan(marked.width_px);
+        expect(shown.height_px).toBeGreaterThan(marked.height_px);
+        // Its pixels are that area of V-02: the scripted renderer makes every pixel say where it is.
+        const [widthPx, heightPx] = [shown.width_px, shown.height_px];
+        expect(readPng(crop?.path ?? "", [0, 0], [widthPx - 1, heightPx - 1])).toEqual({
+          widthPx,
+          heightPx,
+          colours: [
+            variantColourAt(2, shown.x_px, shown.y_px),
+            variantColourAt(2, shown.x_px + widthPx - 1, shown.y_px + heightPx - 1),
+          ],
+        });
+      });
       judgmentIds = feedback.data.judgments.judgments.map((judgment) => judgment.id);
     });
 
@@ -156,7 +196,6 @@ test("an agent and a person take a session through two rounds", async ({ page, b
       const { variants, categories } = await renderRound(agent, root, {
         variantCount: 2,
         respondsTo: judgmentIds,
-        colour: [200, 80, 40],
       });
       expect(categories.map((category) => category.name)).toEqual(editedOrder);
       expect(categories.find((category) => category.name === "Tone")?.guidance).toBe(EDITED_GUIDANCE);
@@ -183,11 +222,11 @@ test("an agent and a person take a session through two rounds", async ({ page, b
 
 // === HELPERS ===
 
-/** The agent's side of a round: start it, render solid-colour PNGs somewhere of its own, register each one. */
+/** The agent's side of a round: start it, render PNGs somewhere of its own, register each one. */
 async function renderRound(
   agent: ScriptedAgent,
   root: string,
-  options: { variantCount: number; respondsTo: string[]; colour: [number, number, number] },
+  options: { variantCount: number; respondsTo: string[] },
 ): Promise<{
   variants: { id: string; responds_to: string[] }[];
   categories: { id: string; name: string; guidance: string }[];
@@ -199,18 +238,13 @@ async function renderRound(
   expect(started.isError).toBe(false);
   const variants: { id: string; responds_to: string[] }[] = [];
   for (let number = 1; number <= options.variantCount; number += 1) {
-    const shade = options.colour.map((channel) => Math.min(255, channel + number * 20)) as [
-      number,
-      number,
-      number,
-    ];
     const imagePath = join(root, `render-r${started.data.round}-${number}.png`);
-    writeFileSync(imagePath, solidPng(CANVAS.widthPx, CANVAS.heightPx, shade));
+    writeFileSync(imagePath, variantPng(number));
     const added = await agent.call<{ variant: { id: string; responds_to: string[] } }>("add_variant", {
       session: SESSION,
       image_path: imagePath,
-      tool: "solid colour test renderer",
-      settings: { shade },
+      tool: "position pattern test renderer",
+      settings: { pattern: "position" },
       seed: number,
       responds_to: options.respondsTo,
     });
@@ -218,6 +252,49 @@ async function renderRound(
     variants.push(added.data.variant);
   }
   return { variants, categories: started.data.categories };
+}
+
+type Photon = typeof import("@silvia-odwyer/photon-node");
+/** The library the server crops with, used here to make the variants and to read the crops back. */
+const photon = createRequire(import.meta.url)("@silvia-odwyer/photon-node") as Photon;
+
+/** What the scripted renderer paints at a position: red and green give the place, blue the variant. */
+function variantColourAt(number: number, xPx: number, yPx: number): [number, number, number] {
+  return [xPx % 256, yPx % 256, ((xPx >> 8) << 4) | number];
+}
+
+function variantPng(number: number): Uint8Array {
+  const pixels = new Uint8Array(CANVAS.widthPx * CANVAS.heightPx * 4);
+  for (let y = 0; y < CANVAS.heightPx; y += 1) {
+    for (let x = 0; x < CANVAS.widthPx; x += 1) {
+      pixels.set([...variantColourAt(number, x, y), 255], (y * CANVAS.widthPx + x) * 4);
+    }
+  }
+  const image = new photon.PhotonImage(pixels, CANVAS.widthPx, CANVAS.heightPx);
+  try {
+    return image.get_bytes();
+  } finally {
+    image.free();
+  }
+}
+
+/** A PNG's size and the colours of the pixels asked for. */
+function readPng(
+  path: string,
+  ...at: [number, number][]
+): { widthPx: number; heightPx: number; colours: number[][] } {
+  const image = photon.PhotonImage.new_from_byteslice(readFileSync(path));
+  try {
+    const widthPx = image.get_width();
+    const pixels = image.get_raw_pixels();
+    return {
+      widthPx,
+      heightPx: image.get_height(),
+      colours: at.map(([x, y]) => [...pixels.subarray((y * widthPx + x) * 4, (y * widthPx + x) * 4 + 3)]),
+    };
+  } finally {
+    image.free();
+  }
 }
 
 /** The names in the category settings list, top to bottom. */

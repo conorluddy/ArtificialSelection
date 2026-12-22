@@ -32,7 +32,7 @@ export const TOOL_DESCRIPTIONS = {
   ready_round:
     "Finish the round and hand it to the person. Call it once every variant is added and you have looked at each at full size. summary says what changed since the last round, why, and why this many variants; the person reads it. Validates the whole round; if it reports problems, fix them and call it again.",
   get_feedback:
-    "Read the person's judgments on the latest round. Call it after ready_round and after telling the person the review URL. Waits up to wait_seconds for them to press Send to agent, then returns either their judgments with how to act on them, or status `pending`. Pending is normal: call again, or stop and wait for the person to say they have sent it.",
+    "Read the person's judgments on the latest round. Call it after ready_round and after telling the person the review URL. Waits up to wait_seconds for them to press Send to agent, then returns either their judgments with a crop of each marked region and how to act on them, or status `pending`. Pending is normal: call again, or stop and wait for the person to say they have sent it.",
   list_sessions:
     "List the design sessions under this server's root, newest first, with each one's latest round and its status. Use it when the person refers to an earlier session, or to find a name to reopen.",
 } as const;
@@ -70,6 +70,7 @@ export const FEEDBACK_RULES = `Acting on these judgments in the next round:
 - Rated 4 or 5: keep that choice (layout, type, palette) and vary one thing around it. Cite the judgment's id in that variant's responds_to.
 - Rated 1 or 2: change what the note or category names, and do not carry that trait forward. Cite the id.
 - Rated 3, rated 0 (a note without a rating) or not judged at all: neutral. Spend the round's exploratory variants here, on new directions with an empty responds_to.
+- Look before you act. crops gives, for each region, the path of an image of what the person marked, with some of its surroundings. Open the crop for a judgment's region before changing anything, so you change the detail they meant. A region listed in crops_missing has no crop, and says why: open that variant's image at the region's rect instead.
 - A judgment belongs to its region. Change that part (the headline, the logo, the background) and leave the rest of that variant's approach alone. A category carries guidance; follow it.
 - person_note is about the whole round and outranks your reading of the ratings.
 - If the same trait is liked in one place and disliked in another, resolve it region by region and say so in the next summary.

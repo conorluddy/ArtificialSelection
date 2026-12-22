@@ -3,13 +3,14 @@ import type { CallToolResult, McpServer, ServerContext } from "@modelcontextprot
 import * as z from "zod";
 import { sessionUrl } from "../server/httpServer.js";
 import { SESSION_PATHS } from "../session/contract.js";
+import { ensureRegionCrops, type RegionCrops } from "../session/crops.js";
 import {
   activeCategories,
   describeSession,
   listSessions,
   readCategories,
 } from "../session/describeSession.js";
-import { type Feedback, waitForFeedback } from "../session/feedback.js";
+import { type Feedback, type JudgedFeedback, waitForFeedback } from "../session/feedback.js";
 import {
   briefInputSchema,
   referenceRoleSchema,
@@ -196,7 +197,8 @@ export function registerTools(server: McpServer, dependencies: ToolDependencies)
             `How long to wait for the person to send the round: 0 to ${MAX_WAIT_SECONDS}, default ${DEFAULT_WAIT_SECONDS}.`,
           ),
       }),
-      annotations: { readOnlyHint: true },
+      // Not read-only: it writes the crops. It only ever adds those derived files, and repeating it changes nothing more.
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
     },
     ({ session, wait_seconds }, requestContext) =>
       withContext(async (context) => {
@@ -205,9 +207,11 @@ export function registerTools(server: McpServer, dependencies: ToolDependencies)
           signal: requestContext.mcpReq.signal,
           onWaiting: (waitedSeconds) => reportWaiting(requestContext, waitedSeconds, wait_seconds),
         });
-        return toolResultFrom(feedback, (value) =>
-          describeFeedback(context, value, sessionUrl(reviewOrigin, session)),
-        );
+        if (!feedback.ok) {
+          return toolFailure(feedback.error);
+        }
+        const described = await describeFeedback(context, feedback.value, sessionUrl(reviewOrigin, session));
+        return toolSuccess(described.data, described.guidance);
       }),
   );
 
@@ -288,11 +292,11 @@ function nextStep(latest: { number: number; status: string } | undefined, issueC
   return `Round ${latest.number} has been judged. Next: get_feedback to read the judgments, then start_round.`;
 }
 
-function describeFeedback(
+async function describeFeedback(
   context: StudioContext,
   feedback: Feedback,
   reviewUrl: string,
-): { data: unknown; guidance: string } {
+): Promise<{ data: unknown; guidance: string }> {
   if (feedback.status === "pending") {
     return { data: { ...feedback, url: reviewUrl }, guidance: pendingGuidance(feedback.round, reviewUrl) };
   }
@@ -300,11 +304,35 @@ function describeFeedback(
     sessionDirectoryFor(context.rootDirectory, feedback.session),
     feedback.round,
   );
+  const variants = readVariantRecords(join(roundDirectory, SESSION_PATHS.variants));
   const marked = new Set(feedback.judgments.regions.map((region) => region.variant_id));
-  const unjudged = readVariantRecords(join(roundDirectory, SESSION_PATHS.variants))
-    .map((variant) => variant.id)
-    .filter((id) => !marked.has(id));
-  return { data: { ...feedback, unjudged_variants: unjudged }, guidance: FEEDBACK_RULES };
+  const unjudged = variants.map((variant) => variant.id).filter((id) => !marked.has(id));
+  const { crops, missing } = await cropsFor(roundDirectory, feedback, variants);
+  return {
+    data: { ...feedback, unjudged_variants: unjudged, crops, crops_missing: missing },
+    guidance: FEEDBACK_RULES,
+  };
+}
+
+/** The round's crops. Whatever goes wrong making them, the judgments are still returned, with the reason. */
+async function cropsFor(
+  roundDirectory: string,
+  feedback: JudgedFeedback,
+  variants: Parameters<typeof ensureRegionCrops>[2],
+): Promise<RegionCrops> {
+  try {
+    return await ensureRegionCrops(roundDirectory, feedback.judgments, variants);
+  } catch (error) {
+    const reason = `Crops could not be made: ${error instanceof Error ? error.message : String(error)}. Open each variant image at the region's rect instead.`;
+    return {
+      crops: [],
+      missing: feedback.judgments.regions.map((region) => ({
+        region_id: region.id,
+        variant_id: region.variant_id,
+        reason,
+      })),
+    };
+  }
 }
 
 /** Tells a client that asked for progress that the wait is still alive; some hosts reset their timeout on it. */

@@ -62,7 +62,7 @@ The review page prefers port 5274 (`--port` or `ARTIFICIAL_SELECTION_PORT` to ch
 | `start_round` | Opens the next round. Returns the folder for its images and the person's categories with their guidance. Refused until the last round is judged. |
 | `add_variant` | Registers one rendered image: checks it is a PNG, JPEG or WebP at the canvas size, copies it in if needed, and writes its record. |
 | `ready_round` | Validates the round and hands it to the person, with a summary of what changed and why. |
-| `get_feedback` | Returns the person's judgments with the rules for acting on them, or `pending`. |
+| `get_feedback` | Returns the person's judgments, a crop of each region they marked, and the rules for acting on them; or `pending`. |
 | `list_sessions` | Sessions under the root with their latest round and status. |
 
 Errors are `{ code, message, retryable }`, and the message says what to do next.
@@ -81,9 +81,12 @@ All state is plain files that can be committed. Nothing lives only in memory.
   rounds/<NN>/round.json           rendering → ready → judged, never backwards; the agent's summary
   rounds/<NN>/variants/<id>.json   how a variant was made and which judgments it responds to, beside its image
   rounds/<NN>/judgments.json       the person's regions, ratings and notes; locked once the round is sent
+  rounds/<NN>/crops/<name>.png     a crop of each marked region, made by get_feedback; safe to delete
 ```
 
 Every write validates the whole session afterwards and restores the files if it broke a rule. A damaged folder is reported with the file, the place in it and a suggested fix, on the review page and from the tools. The record shapes are Zod schemas in `src/session/records.ts`; the rules that span files are in `src/session/sessionCheck.ts`. This is contract version 1.1.0, which added `categories.json` (ADR-0006); a 1.0.0 folder opens unchanged. It makes no promise of reading session folders from the harness it came from.
+
+`get_feedback` cuts a crop of each region the person marked, so the agent sees the detail instead of working it out from coordinates: the region plus a margin of a quarter of its longer side, at most 1,024 px, as `crops/m03-v01.png` for mark M-03 on variant `v01`. Crops are derived files, not records: delete them and the next `get_feedback` makes them again. A crop that cannot be made is listed with the reason and never holds back the judgments (ADR-0007).
 
 Only the review page writes `categories.json`; the agent reads the list from `open_session` and `start_round` and never edits it. Each judgment carries its own snapshot of its category, so a later edit does not rewrite a judged round. A list that version 0.1 kept in the browser's local storage is shown until the folder has its own, and is written to the folder on the next category change.
 
