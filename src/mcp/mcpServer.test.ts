@@ -250,6 +250,7 @@ describe("a session over MCP", () => {
       status: string;
       judgments: { judgments: { id: string }[] };
       unjudged_variants: string[];
+      crops: { region_id: string; path: string }[];
     }>("get_feedback", { session: "poster", wait_seconds: 20 });
     expect(
       (await fetch(`${base}/judgments`, { method: "PUT", headers, body: JSON.stringify(judgments) })).status,
@@ -273,6 +274,34 @@ describe("a session over MCP", () => {
     expect(feedback.data.judgments.judgments.map((judgment) => judgment.id)).toEqual(["j1"]);
     expect(feedback.guidance).toMatch(/Rated 4 or 5/);
     expect(feedback.guidance).toMatch(/Never invent/);
+    // The region the person marked comes back as a crop on disk, and the agent is told to look at it first.
+    const cropPath = join(root, "selection/poster/rounds/01/crops/m01-v01.png");
+    expect(feedback.data).toMatchObject({
+      crops: [
+        {
+          region_id: "m1",
+          variant_id: "v01",
+          path: cropPath,
+          // The 20 × 10 region at (2, 2) with a 5 px margin, clipped at the top-left corner.
+          width_px: 27,
+          height_px: 17,
+          shows: { x_px: 0, y_px: 0, width_px: 27, height_px: 17 },
+        },
+      ],
+      crops_missing: [],
+    });
+    expect(readFileSync(cropPath).subarray(1, 4).toString()).toBe("PNG");
+    expect(feedback.guidance).toMatch(/Open the crop/);
+  });
+
+  test("asking again reuses the crops, and the session with its crops folder is still valid", async () => {
+    const cropPath = join(root, "selection/poster/rounds/01/crops/m01-v01.png");
+    writeFileSync(cropPath, "left as it was");
+    const again = await agent.call<{ crops: { path: string }[] }>("get_feedback", { session: "poster" });
+    expect(again.data.crops.map((crop) => crop.path)).toEqual([cropPath]);
+    expect(readFileSync(cropPath, "utf8")).toBe("left as it was");
+    const reopened = await agent.call<{ issues: unknown[] }>("open_session", { session: "poster" });
+    expect(reopened.data.issues).toEqual([]);
   });
 
   test("a category the person edits between rounds reaches the agent, and it is told to leave the file alone", async () => {

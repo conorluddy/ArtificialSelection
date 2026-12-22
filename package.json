@@ -32,6 +32,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.6.0",
+    "@silvia-odwyer/photon-node": "0.3.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {

@@ -8,6 +8,7 @@
 //   rounds/<NN>/round.json           RoundRecord
 //   rounds/<NN>/variants/<id>.json   VariantRecord, beside its image
 //   rounds/<NN>/judgments.json       JudgmentsRecord (written by the review page; locked once judged)
+//   rounds/<NN>/crops/<name>.png     a crop of each marked region; derived, not a record, safe to delete
 //
 // Field names are snake_case. Timestamps are ISO 8601 strings. The record shapes are in records.ts; this file
 // holds only constants, so the review page can import it without the schema library.
@@ -26,6 +27,7 @@ export const SESSION_PATHS = {
   roundFile: "round.json",
   variants: "variants",
   judgmentsFile: "judgments.json",
+  crops: "crops",
 } as const;
 
 /**

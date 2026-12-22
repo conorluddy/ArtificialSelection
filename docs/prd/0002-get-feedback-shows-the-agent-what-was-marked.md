@@ -1,7 +1,7 @@
 ---
 id: PRD-0002
 title: get_feedback shows the agent what was marked
-status: draft
+status: approved
 date: "2026-12-21"
 ---
 
@@ -27,19 +27,23 @@ When a person marks a region and writes "this feels cramped", the agent receives
 
 ## Open questions
 
-- **Inline or as files.** Return each crop as an image in the tool result, or write crops into the round folder and return their paths. Inline is immediate but counts against host output limits (Claude Code truncates tool output at 25,000 tokens by default; how images count is not yet checked). Files cost the agent a read each but have no size ceiling and are kept with the session.
-- **Which image library.** Cropping needs decoding and encoding PNG, JPEG and WebP. A native library is fast and complete but adds a platform-specific download to every `npx` start; pure JavaScript decoders are small but slower and cover WebP poorly. This is an ADR.
-- **On by default or on request.** Always include crops, or only when `get_feedback` is called with an argument asking for them.
+None. Decided on 2026-12-22 and recorded in ADR-0007:
+
+- **Inline or as files.** Files, written into the round folder, with their paths in the result.
+- **Which image library.** One WebAssembly library with no native binary, chosen by measurement.
+- **On by default or on request.** On by default: every judged result carries its crops.
 
 ## Requirements
 
-1. When `get_feedback` returns a judged round, the result MUST give the agent one crop per marked region, each tied to its region ID.
-2. Each crop MUST show the region the person drew with a margin of context around it [ASSUMPTION: 10% of the region's longer side, confirm], clipped to the image.
-3. A crop MUST be at most 1,024 px on its longer side [ASSUMPTION: confirm]; a larger region is scaled down.
-4. If a round has more regions than fit the result limit, then the server MUST return crops for as many as fit, say which were left out, and still return every judgment.
+1. When `get_feedback` returns a judged round, the result MUST give the agent one crop per marked region, each tied to its region ID, as the path of an image file in that round's folder.
+2. Each crop MUST show the region the person drew with a margin of context around it of 25% of the region's longer side, clipped to the image.
+3. A crop MUST be at most 1,024 px on its longer side; a larger region is scaled down.
+4. If a round's crops cannot all be produced within the time limit in requirement 6, then the server MUST return the crops it has, say which are left and why, still return every judgment, and produce the rest on a later call. (Files have no result-size limit, so time is the only ceiling.)
 5. If a variant image cannot be read or cropped, then `get_feedback` MUST still return the judgments and MUST say which crops are missing and why.
-6. Producing crops MUST NOT make a `get_feedback` call that has judgments to return take more than 5 seconds [ASSUMPTION: confirm] for a round of 12 variants and 30 regions.
-7. The published package MUST still start with `npx` on macOS, Linux and Windows with no build tools installed.
+6. Producing crops MUST NOT make a `get_feedback` call that has judgments to return take more than 5 seconds longer, for a round of 12 variants and 30 regions or any other.
+7. A crop that already exists MUST be reused, and a missing one MUST be made again, so the crops folder can be deleted without losing anything.
+8. The server's guidance to the agent MUST tell it to look at a region's crop before acting on its judgment.
+9. The published package MUST still start with `npx` on macOS, Linux and Windows with no build tools installed.
 
 ## Success criteria
 

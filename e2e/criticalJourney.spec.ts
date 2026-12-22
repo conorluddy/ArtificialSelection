@@ -1,4 +1,5 @@
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
@@ -21,9 +22,25 @@ interface Feedback {
   person_note: string | null;
   judgments: {
     locked: boolean;
-    regions: { variant_id: string }[];
+    regions: { id: string; variant_id: string; rect: Rect }[];
     judgments: { id: string; rating: number; note: string | null; category: { name: string } | null }[];
   };
+  crops: {
+    region_id: string;
+    variant_id: string;
+    path: string;
+    width_px: number;
+    height_px: number;
+    shows: Rect;
+  }[];
+  crops_missing: unknown[];
+}
+
+interface Rect {
+  x_px: number;
+  y_px: number;
+  width_px: number;
+  height_px: number;
 }
 
 test("an agent and a person take a session through two rounds", async ({ page, browser }) => {
@@ -107,6 +124,26 @@ test("an agent and a person take a session through two rounds", async ({ page, b
         }),
       ]);
       expect(feedback.guidance).toContain("responds_to");
+      await test.step("the agent is handed a crop of what the person marked", () => {
+        const [region] = feedback.data.judgments.regions;
+        const [crop] = feedback.data.crops;
+        expect(feedback.data.crops_missing).toEqual([]);
+        expect(crop).toMatchObject({ region_id: region?.id, variant_id: "v02" });
+        expect(crop?.path).toBe(join(root, "selection", SESSION, "rounds/01/crops/m01-v02.png"));
+        // The crop covers the marked rectangle, with some of what is around it.
+        const marked = region?.rect ?? { x_px: 0, y_px: 0, width_px: 0, height_px: 0 };
+        const shown = crop?.shows ?? marked;
+        expect(shown.x_px).toBeLessThanOrEqual(marked.x_px);
+        expect(shown.y_px).toBeLessThanOrEqual(marked.y_px);
+        expect(shown.width_px).toBeGreaterThan(marked.width_px);
+        expect(shown.height_px).toBeGreaterThan(marked.height_px);
+        // Its pixels are that area of V-02, which the scripted renderer filled with one colour.
+        expect(readPng(crop?.path ?? "")).toEqual({
+          widthPx: shown.width_px,
+          heightPx: shown.height_px,
+          centre: variantShade(2, [40, 60, 200]),
+        });
+      });
       judgmentIds = feedback.data.judgments.judgments.map((judgment) => judgment.id);
     });
 
@@ -199,11 +236,7 @@ async function renderRound(
   expect(started.isError).toBe(false);
   const variants: { id: string; responds_to: string[] }[] = [];
   for (let number = 1; number <= options.variantCount; number += 1) {
-    const shade = options.colour.map((channel) => Math.min(255, channel + number * 20)) as [
-      number,
-      number,
-      number,
-    ];
+    const shade = variantShade(number, options.colour);
     const imagePath = join(root, `render-r${started.data.round}-${number}.png`);
     writeFileSync(imagePath, solidPng(CANVAS.widthPx, CANVAS.heightPx, shade));
     const added = await agent.call<{ variant: { id: string; responds_to: string[] } }>("add_variant", {
@@ -218,6 +251,26 @@ async function renderRound(
     variants.push(added.data.variant);
   }
   return { variants, categories: started.data.categories };
+}
+
+/** The solid colour the scripted renderer gives variant `number` of a round. */
+function variantShade(number: number, colour: [number, number, number]): [number, number, number] {
+  return colour.map((channel) => Math.min(255, channel + number * 20)) as [number, number, number];
+}
+
+/** A PNG's size and the colour at its centre, read with the library the server crops with. */
+function readPng(path: string): { widthPx: number; heightPx: number; centre: number[] } {
+  const photon = createRequire(import.meta.url)(
+    "@silvia-odwyer/photon-node",
+  ) as typeof import("@silvia-odwyer/photon-node");
+  const image = photon.PhotonImage.new_from_byteslice(readFileSync(path));
+  try {
+    const [widthPx, heightPx] = [image.get_width(), image.get_height()];
+    const offset = (Math.floor(heightPx / 2) * widthPx + Math.floor(widthPx / 2)) * 4;
+    return { widthPx, heightPx, centre: [...image.get_raw_pixels().subarray(offset, offset + 3)] };
+  } finally {
+    image.free();
+  }
 }
 
 /** The names in the category settings list, top to bottom. */
