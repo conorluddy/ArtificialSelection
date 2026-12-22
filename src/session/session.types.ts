@@ -1,4 +1,5 @@
 import type {
+  CategoriesRecord,
   JudgmentsRecord,
   ReferenceManifest,
   RoundRecord,
@@ -15,6 +16,8 @@ export interface LoadedSession {
   id: string;
   brief: SessionBrief | undefined;
   references: ReferenceManifest | undefined;
+  /** Absent when the folder has no categories.json, which means the default list. */
+  categories: CategoriesRecord | undefined;
   /** Relative to references/, with each file's sha256. */
   referenceFiles: ReadonlyMap<string, string>;
   rounds: LoadedRound[];

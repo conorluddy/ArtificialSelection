@@ -1,7 +1,9 @@
 import { basename, join } from "node:path";
-import { SESSION_ID_PATTERN, SESSION_PATHS } from "./contract.js";
+import { DEFAULT_CATEGORIES, SESSION_ID_PATTERN, SESSION_PATHS } from "./contract.js";
 import { validateSession } from "./readSession.js";
 import {
+  type CategoriesRecord,
+  categoriesRecordSchema,
   type JudgmentsRecord,
   judgmentsRecordSchema,
   type ReferenceManifest,
@@ -39,9 +41,18 @@ export interface SessionDescription {
   session: string;
   brief: SessionBrief | null;
   references: ReferenceManifest | null;
+  /** Null when the folder has no categories.json (the default list applies) or the file is damaged. */
+  categories: CategoriesRecord | null;
   rounds: RoundRecord[];
   /** Everything wrong with the folder; empty when it is valid. */
   issues: SessionIssue[];
+}
+
+/** A category as the agent is shown it. */
+export interface CategoryGuidance {
+  id: string;
+  name: string;
+  guidance: string;
 }
 
 export interface RoundDescription {
@@ -90,9 +101,24 @@ export function describeSession(sessionDirectory: string): SessionDescription {
     session: basename(sessionDirectory),
     brief: brief.success ? brief.data : null,
     references: references.success ? references.data : null,
+    categories: readCategories(sessionDirectory),
     rounds: readRounds(sessionDirectory).map(({ round }) => round),
     issues: validateSession(sessionDirectory),
   };
+}
+
+/** The session's categories.json, or null when it is absent or damaged. */
+export function readCategories(sessionDirectory: string): CategoriesRecord | null {
+  const categories = categoriesRecordSchema.safeParse(
+    readJson(join(sessionDirectory, SESSION_PATHS.categories)),
+  );
+  return categories.success ? categories.data : null;
+}
+
+/** What the person judges with, for the agent: unarchived, in the person's order; the defaults when there is no list. */
+export function activeCategories(record: CategoriesRecord | null): CategoryGuidance[] {
+  const categories = record ? record.categories.filter((category) => !category.archived) : DEFAULT_CATEGORIES;
+  return categories.map(({ id, name, guidance }) => ({ id, name, guidance }));
 }
 
 export function describeRound(roundDirectory: string, round: RoundRecord): RoundDescription {

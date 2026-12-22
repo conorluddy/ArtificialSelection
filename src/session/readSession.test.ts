@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { readSession, validateSession } from "./readSession.js";
@@ -14,6 +14,14 @@ type Row = Record<string, unknown>;
 describe("session validation", () => {
   test("the fixture session passes", () => {
     expect(validateSession(DEMO_FIXTURE_DIRECTORY)).toEqual([]);
+  });
+
+  test("a 1.0.0 folder with no categories file is valid and has no category list", () => {
+    expect(existsSync(join(DEMO_FIXTURE_DIRECTORY, "categories.json"))).toBe(false);
+    const { session, issues } = readSession(DEMO_FIXTURE_DIRECTORY);
+    expect(session.brief?.schema_version).toBe("1.0.0");
+    expect(session.categories).toBeUndefined();
+    expect(issues).toEqual([]);
   });
 
   test("a valid session loads with every document present", () => {

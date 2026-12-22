@@ -1,4 +1,13 @@
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -203,6 +212,50 @@ describe("judgments and judge endpoints", () => {
 
     expect((await judge("{}")).status).toBe(409);
     expect((await put("02", readJudgments("02"))).status).toBe(409);
+  });
+});
+
+describe("categories endpoint", () => {
+  const categoriesPath = join(root, "selection/demo/categories.json");
+  const list = (...names: string[]) => ({
+    schema_version: "1.1.0",
+    categories: names.map((name) => ({ id: name.toLowerCase(), name, guidance: "", archived: false })),
+  });
+  const put = (body: string, headers: Record<string, string> = writeHeaders, method = "PUT") =>
+    fetch(`${origin}${sessionBase}/categories`, { method, headers, body });
+
+  test("a session with no categories file describes its categories as null", async () => {
+    expect((await (await get(sessionBase)).json()).categories).toBeNull();
+  });
+
+  test("PUT needs the write header and the PUT method, and writes nothing without them", async () => {
+    expect((await put(JSON.stringify(list("Type")), {})).status).toBe(403);
+    expect((await put(JSON.stringify(list("Type")), writeHeaders, "POST")).status).toBe(405);
+    expect((await get(`${sessionBase}/categories`)).status).toBe(405);
+    expect(existsSync(categoriesPath)).toBe(false);
+  });
+
+  test("PUT refuses a list with a repeated name and a body that is not JSON, and writes nothing", async () => {
+    const repeated = await put(JSON.stringify(list("Type", "type")));
+    expect(repeated.status).toBe(400);
+    expect(await repeated.json()).toMatchObject({
+      error: { code: "STUDIO_SCHEMA_INVALID", retryable: false },
+    });
+    expect((await put("{")).status).toBe(400);
+    expect(existsSync(categoriesPath)).toBe(false);
+  });
+
+  test("PUT stores the list, and the session then describes it in the same order", async () => {
+    const saved = await put(JSON.stringify(list("Tone", "Type")));
+    expect(saved.status).toBe(200);
+    expect((await saved.json()).categories).toEqual(list("Tone", "Type"));
+    const described = await (await get(sessionBase)).json();
+    expect(described.categories.categories.map((entry: { name: string }) => entry.name)).toEqual([
+      "Tone",
+      "Type",
+    ]);
+    expect(described.issues).toEqual([]);
+    rmSync(categoriesPath);
   });
 });
 

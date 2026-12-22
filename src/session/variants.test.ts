@@ -66,7 +66,7 @@ describe("adding a variant", () => {
       },
     });
     expect(JSON.parse(readFileSync(join(variants, "first.json"), "utf8"))).toMatchObject({
-      schema_version: "1.0.0",
+      schema_version: "1.1.0",
       settings: { layout: "split" },
     });
     expect(validateSession(session)).toEqual([]);

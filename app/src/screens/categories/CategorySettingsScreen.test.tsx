@@ -62,14 +62,14 @@ describe("category settings", () => {
 
   test("archiving moves a category to the archived list and restoring brings it back", async () => {
     await openScreen();
-    fireEvent.click(screen.getByRole("button", { name: "Edit Spacing" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit Layout" }));
     fireEvent.click(screen.getByRole("button", { name: "Archive" }));
     const archived = await screen.findByRole("list", { name: "Archived categories" });
-    expect(within(archived).getByText("Spacing")).toBeTruthy();
-    expect(activeNames()).not.toContain("Spacing");
+    expect(within(archived).getByText("Layout")).toBeTruthy();
+    expect(activeNames()).not.toContain("Layout");
 
-    fireEvent.click(screen.getByRole("button", { name: "Restore Spacing" }));
-    await waitFor(() => expect(activeNames()).toContain("Spacing"));
+    fireEvent.click(screen.getByRole("button", { name: "Restore Layout" }));
+    await waitFor(() => expect(activeNames()).toContain("Layout"));
   });
 
   test("keyboard reorder persists the order", async () => {
