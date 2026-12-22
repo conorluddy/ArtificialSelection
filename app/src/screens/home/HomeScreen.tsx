@@ -38,7 +38,7 @@ export function HomeScreen({
   };
 
   return (
-    <ScreenFrame title="Artificial Selection" navigate={navigate}>
+    <ScreenFrame title="Artificial Selection" trail={[]} navigate={navigate}>
       <div className={styles.layout}>
         <GlassPanel className={styles.panel}>
           <div className={styles.header}>

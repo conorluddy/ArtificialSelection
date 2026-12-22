@@ -22,10 +22,3 @@
   display: flex;
   justify-content: flex-end;
 }
-
-.backLink {
-  font-family: var(--font-sel-mono);
-  font-size: var(--sel-font-size-label);
-  letter-spacing: var(--sel-tracking-label);
-  color: var(--sel-text-secondary);
-}

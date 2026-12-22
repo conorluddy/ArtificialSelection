@@ -63,10 +63,3 @@
   letter-spacing: var(--sel-tracking-ui);
   color: var(--sel-text-tertiary);
 }
-
-.sheetLink {
-  font-family: var(--font-sel-mono);
-  font-size: var(--sel-font-size-label);
-  letter-spacing: var(--sel-tracking-label);
-  color: var(--sel-text-secondary);
-}

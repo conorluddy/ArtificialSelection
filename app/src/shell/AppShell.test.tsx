@@ -1,16 +1,29 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 import { AppShell } from "./AppShell";
+import { sessionTrail } from "./trail";
 
 describe("AppShell", () => {
-  test("home is a real link that navigates in place", () => {
+  test("the breadcrumb leads from home to the current screen, and its links navigate in place", () => {
     const navigate = vi.fn();
     render(
-      <AppShell title="Context poster" navigate={navigate} theme="dark" onToggleTheme={() => undefined}>
+      <AppShell
+        title="Round 2"
+        trail={sessionTrail("poster", "Context poster")}
+        navigate={navigate}
+        theme="dark"
+        onToggleTheme={() => undefined}
+      >
         content
       </AppShell>,
     );
-    const homeLink = screen.getByRole("link", { name: "← HOME" });
+    const trail = within(screen.getByRole("navigation", { name: "Breadcrumb" }));
+    expect(trail.getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["Home", "/"],
+      ["Context poster", "/w/poster"],
+    ]);
+    expect(trail.getByRole("heading", { name: "Round 2" }).getAttribute("aria-current")).toBe("page");
+    const homeLink = trail.getByRole("link", { name: "Home" });
     expect(homeLink.getAttribute("href")).toBe("/");
     fireEvent.click(homeLink);
     expect(navigate).toHaveBeenCalledWith({ name: "home" });
@@ -20,6 +33,7 @@ describe("AppShell", () => {
     render(
       <AppShell
         title="Context poster"
+        trail={[]}
         navigate={() => undefined}
         theme="dark"
         onToggleTheme={() => undefined}

@@ -45,13 +45,6 @@ describe("category settings", () => {
     expect(screen.getByText(/kept in the session folder/)).toBeTruthy();
   });
 
-  test("every session screen links here from the top bar", async () => {
-    await openScreen();
-    expect(screen.getByRole("link", { name: "CATEGORIES" }).getAttribute("href")).toBe(
-      `/w/${workspaceId}/settings/categories`,
-    );
-  });
-
   test("a change is written to the session's category list", async () => {
     const { client } = await openScreen();
     expect(client.sessions.get(workspaceId)?.session.categories).toBeNull();

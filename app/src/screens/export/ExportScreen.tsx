@@ -10,6 +10,7 @@ import type { Navigate } from "../../routing/useRoute";
 import { useStudioQuery } from "../../services/useStudioQuery";
 import type { StudioRepository } from "../../session/repository.types";
 import { ScreenFrame } from "../../shell/ScreenFrame";
+import { type Crumb, roundTrail } from "../../shell/trail";
 import type { ScreenProps } from "../screen.types";
 import styles from "./ExportScreen.module.css";
 import { type DownloadState, exportFileName, useDownloadImage } from "./useDownloadImage";
@@ -46,7 +47,7 @@ export function ExportScreen({ route, navigate }: ScreenProps<"export">) {
 
   if (subject.status === "loading") {
     return (
-      <Frame navigate={navigate}>
+      <Frame navigate={navigate} trail={roundTrail(ids.workspaceId, ids.roundId)}>
         <p className={styles.status} role="status">
           LOADING…
         </p>
@@ -55,7 +56,7 @@ export function ExportScreen({ route, navigate }: ScreenProps<"export">) {
   }
   if (subject.status === "failed") {
     return (
-      <Frame navigate={navigate}>
+      <Frame navigate={navigate} trail={roundTrail(ids.workspaceId, ids.roundId)}>
         <Unavailable heading="◇ NOT FOUND" message={subject.error.message}>
           <RouteLink to={sheetRoute} navigate={navigate}>
             Back to the sheet
@@ -67,7 +68,10 @@ export function ExportScreen({ route, navigate }: ScreenProps<"export">) {
   const { workspace, round, variant } = subject.value;
   const label = `V-${String(variant.number).padStart(2, "0")}`;
   return (
-    <Frame navigate={navigate} title={workspace.name}>
+    <Frame
+      navigate={navigate}
+      trail={[...roundTrail(ids.workspaceId, ids.roundId, workspace.name), { label, to: inspectRoute }]}
+    >
       <ExportView
         workspace={workspace}
         round={round}
@@ -84,15 +88,15 @@ export function ExportScreen({ route, navigate }: ScreenProps<"export">) {
 
 function Frame({
   navigate,
-  title = "Export",
+  trail,
   children,
 }: {
   navigate: Navigate;
-  title?: string;
+  trail: readonly Crumb[];
   children: ReactNode;
 }) {
   return (
-    <ScreenFrame title={title} navigate={navigate}>
+    <ScreenFrame title="Export" trail={trail} navigate={navigate}>
       <div className={styles.layout}>{children}</div>
     </ScreenFrame>
   );

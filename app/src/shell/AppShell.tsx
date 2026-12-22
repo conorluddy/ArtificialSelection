@@ -1,28 +1,33 @@
-import { Button, Divider } from "@ui";
-import type { ReactNode } from "react";
+import { Button } from "@ui";
+import { Fragment, type ReactNode } from "react";
 import { RouteLink } from "../routing/RouteLink";
 import type { Navigate } from "../routing/useRoute";
 import { IS_STATIC_SITE } from "../session/defaultSessionClient";
 import type { Theme } from "../theme/useTheme";
 import styles from "./AppShell.module.css";
+import type { Crumb } from "./trail";
 
 // === PUBLIC API ===
 
 export interface AppShellProps {
+  /** The current screen: the last step of the breadcrumb. */
   title: string;
+  /** The places above it, outermost first; empty on the home screen. */
+  trail: readonly Crumb[];
   navigate: Navigate;
   theme: Theme;
   onToggleTheme: () => void;
-  /** Sits right after the title, e.g. "R1 · HISTORY ▾" or "07 / 20 · 1080 × 1350". */
+  /** Sits right after the breadcrumb, e.g. "R1 · HISTORY ▾" or "07 / 20 · 1080 × 1350". */
   titleAdornment?: ReactNode;
   /** Right-hand top-bar actions for the current screen. */
   actions?: ReactNode;
   children: ReactNode;
 }
 
-/** The frame every screen sits in: the glass top bar (home, title, actions, theme) and the screen below it. */
+/** The frame every screen sits in: the glass top bar (breadcrumb, actions, theme) and the screen below it. */
 export function AppShell({
   title,
+  trail,
   navigate,
   theme,
   onToggleTheme,
@@ -33,11 +38,26 @@ export function AppShell({
   return (
     <div className={styles.shell}>
       <header className={styles.topBar}>
-        <RouteLink className={styles.homeLink} to={{ name: "home" }} navigate={navigate}>
-          ← HOME
-        </RouteLink>
-        <Divider orientation="vertical" tone="strong" />
-        <h1 className={styles.title}>{title}</h1>
+        <nav className={styles.trail} aria-label="Breadcrumb">
+          {trail.map((crumb) => (
+            <Fragment key={crumb.label}>
+              <RouteLink
+                className={crumb.canShorten ? styles.crumbName : styles.crumb}
+                to={crumb.to}
+                navigate={navigate}
+                title={crumb.canShorten ? crumb.label : undefined}
+              >
+                {crumb.label}
+              </RouteLink>
+              <span className={styles.crumbSeparator} aria-hidden="true">
+                →
+              </span>
+            </Fragment>
+          ))}
+          <h1 className={styles.title} aria-current="page">
+            {title}
+          </h1>
+        </nav>
         {titleAdornment}
         <span className={styles.spacer} />
         {actions}
