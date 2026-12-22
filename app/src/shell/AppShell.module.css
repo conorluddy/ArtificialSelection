@@ -62,10 +62,15 @@
   color: var(--sel-text-secondary);
 }
 
+/* The current step: the same type as the steps before it, told apart by colour alone. */
 .title {
   flex: none;
   margin: 0;
-  font: inherit;
+  font-family: var(--font-sel-mono);
+  font-size: var(--sel-font-size-label);
+  font-weight: inherit;
+  letter-spacing: var(--sel-tracking-label);
+  text-transform: uppercase;
   white-space: nowrap;
   color: var(--sel-text-primary);
 }
