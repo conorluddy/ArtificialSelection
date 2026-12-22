@@ -1,4 +1,4 @@
-import { Button, GlassPanel, StatusMessage, Textarea } from "@ui";
+import { Button, Chip, GlassPanel, StatusMessage, Textarea } from "@ui";
 import { type ReactNode, useState } from "react";
 import { asId, type RoundId, type WorkspaceId } from "../../domain/ids";
 import { fail, succeed } from "../../domain/result";
@@ -9,6 +9,7 @@ import { useStudioQuery } from "../../services/useStudioQuery";
 import { ScreenFrame } from "../../shell/ScreenFrame";
 import { roundTrail } from "../../shell/trail";
 import type { ScreenProps } from "../screen.types";
+import { hasNotePreset, notePresetsFor, toggleNotePreset } from "./notePresets";
 import styles from "./SendToAgentScreen.module.css";
 
 // === PUBLIC API ===
@@ -124,6 +125,7 @@ function SendForm({
       </StatusMessage>
     );
   }
+  const presets = notePresetsFor(round.inputs.brief.maxVariants);
   const send = () =>
     void run((repository) => repository.judgeRound(round.id, note.trim() === "" ? null : note));
   return (
@@ -148,6 +150,22 @@ function SendForm({
         onValueChange={setNote}
         rows={4}
       />
+      <fieldset className={styles.presets}>
+        <legend className={styles.presetsLegend}>ADD TO THE NOTE</legend>
+        {presets.map((preset) => {
+          const isInNote = hasNotePreset(note, preset);
+          return (
+            <Chip
+              key={preset.label}
+              isSelected={isInNote}
+              title={preset.text}
+              onClick={() => setNote(toggleNotePreset(note, preset, presets))}
+            >
+              {preset.label}
+            </Chip>
+          );
+        })}
+      </fieldset>
       {state.status === "failed" ? (
         <StatusMessage code="E · NOT SENT" markShape="diamond-outline" role="alert">
           {state.error.message}

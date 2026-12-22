@@ -26,6 +26,27 @@ describe("SendToAgentScreen", () => {
     );
   });
 
+  test("tapping presets writes their sentences into the note, which is what the agent is sent", async () => {
+    const { services, client } = await openDemoServices();
+    renderSend(services, "02");
+    const note = (await screen.findByLabelText(/Note on the whole round/)) as HTMLTextAreaElement;
+    fireEvent.change(note, { target: { value: "V-01 is closest." } });
+    fireEvent.click(screen.getByRole("button", { name: "Go wider" }));
+    fireEvent.click(screen.getByRole("button", { name: "Narrow down" }));
+    expect(screen.getByRole("button", { name: "Narrow down" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Go wider" }).getAttribute("aria-pressed")).toBe("false");
+    expect(note.value).toBe(
+      "V-01 is closest. For the next round, refine only what I rated well; no new directions.",
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Send to agent/ }));
+    await waitFor(() =>
+      expect(client.sessions.get(DEMO_SESSION_ID)?.rounds[1]?.round).toMatchObject({
+        status: "judged",
+        person_note: note.value,
+      }),
+    );
+  });
+
   test("a round already sent says so instead of offering to send again", async () => {
     const { services } = await openDemoServices();
     renderSend(services, "01");
