@@ -7,14 +7,8 @@
 
 /* === TOP BAR === */
 
-.sheetLink {
-  font-family: var(--font-sel-mono);
-  font-size: var(--sel-font-size-label);
-  letter-spacing: var(--sel-tracking-label);
-  color: var(--sel-text-secondary);
-}
-
 .counter {
+  white-space: nowrap;
   font-family: var(--font-sel-mono);
   font-size: var(--sel-font-size-label);
   letter-spacing: var(--sel-tracking-ui);
@@ -177,7 +171,8 @@
 .listItems {
   flex: 1;
   margin: 0;
-  padding: 0;
+  /* Room for the round action docked over this corner, so the last region can scroll clear of it. */
+  padding: 0 0 64px;
   list-style: none;
   overflow-y: auto;
 }

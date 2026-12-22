@@ -2,12 +2,11 @@ import { Button } from "@ui";
 import { useEffect, useLayoutEffect, useMemo } from "react";
 import type { WorkspaceId } from "../../domain/ids";
 import type { StudioError } from "../../domain/result";
-import { RouteLink } from "../../routing/RouteLink";
 import type { Navigate } from "../../routing/useRoute";
 import { useStudioServices } from "../../services/StudioServices";
 import { useStudioQuery } from "../../services/useStudioQuery";
-import { RoundAction } from "../../shell/RoundAction";
 import { ScreenFrame } from "../../shell/ScreenFrame";
+import { sessionTrail } from "../../shell/trail";
 import type { ScreenProps } from "../screen.types";
 import { CropCard } from "./CropCard";
 import { loadMarkedData, type MarkedData } from "./loadMarkedData";
@@ -97,31 +96,18 @@ function MarkedOverviewView({ data, navigate }: { data: MarkedData; navigate: Na
     [variants, rounds, regions, categories],
   );
 
-  const latestRound = [...rounds].sort((first, second) => second.number - first.number)[0] ?? null;
-  const sheetRoundId = latestRound?.id ?? null;
-
   const { totals } = overview;
   return (
     <ScreenFrame
       title="Marked details"
+      trail={sessionTrail(workspace.id, workspace.name)}
       navigate={navigate}
+      roundAction={{ workspaceId: workspace.id }}
       actions={
-        <>
-          {sheetRoundId ? (
-            <RouteLink
-              className={styles.sheetLink}
-              to={{ name: "sheet", workspaceId: workspace.id, roundId: sheetRoundId }}
-              navigate={navigate}
-            >
-              SHEET
-            </RouteLink>
-          ) : null}
-          <RoundAction workspaceId={workspace.id} navigate={navigate} />
-          <span className={styles.topCounts}>
-            {pluralise(totals.regionCount, "REGION")} · {pluralise(totals.judgmentCount, "JUDGMENT")} ·{" "}
-            {padNumber(totals.awaitingReviewCount)} AWAITING REVIEW
-          </span>
-        </>
+        <span className={styles.topCounts}>
+          {pluralise(totals.regionCount, "REGION")} · {pluralise(totals.judgmentCount, "JUDGMENT")} ·{" "}
+          {padNumber(totals.awaitingReviewCount)} AWAITING REVIEW
+        </span>
       }
     >
       <div className={styles.screen}>

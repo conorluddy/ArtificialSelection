@@ -16,7 +16,7 @@ export interface RoundActionProps {
 }
 
 /**
- * How a round ends, on every screen within it: Send to agent while ready, then SENT TO AGENT and the next round once
+ * How a round ends, docked in the corner of every screen within it: Send to agent while ready, then SENT TO AGENT and the next round once
  * the agent has made it. Nothing while the round renders.
  */
 export function RoundAction({ workspaceId, roundId, navigate }: RoundActionProps) {

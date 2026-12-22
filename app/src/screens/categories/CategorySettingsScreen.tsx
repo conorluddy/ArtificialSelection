@@ -7,6 +7,7 @@ import { useStudioQuery } from "../../services/useStudioQuery";
 import { IS_STATIC_SITE } from "../../session/defaultSessionClient";
 import type { StudioRepository } from "../../session/repository.types";
 import { ScreenFrame } from "../../shell/ScreenFrame";
+import { sessionTrail } from "../../shell/trail";
 import type { ScreenProps } from "../screen.types";
 import { CategoryEditPanel } from "./CategoryEditPanel";
 import styles from "./CategorySettingsScreen.module.css";
@@ -57,7 +58,12 @@ export function CategorySettingsScreen({ route, navigate }: ScreenProps<"categor
     );
   }
   return (
-    <ScreenFrame title={query.value.workspace.name} navigate={navigate}>
+    <ScreenFrame
+      title="Categories"
+      trail={sessionTrail(route.workspaceId, query.value.workspace.name)}
+      navigate={navigate}
+      hasCategoriesLink={false}
+    >
       <SettingsLayout data={query.value} />
     </ScreenFrame>
   );

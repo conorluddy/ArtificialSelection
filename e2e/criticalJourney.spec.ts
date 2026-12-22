@@ -112,11 +112,10 @@ test("an agent and a person take a session through two rounds", async ({ page, b
 
     const categoriesUrl = () => `${new URL(reviewUrl).origin}/w/${SESSION}/settings/categories`;
     const categoriesFile = join(root, "selection", SESSION, "categories.json");
-    let sentScreenUrl = "";
     const editedOrder = ["Typography", "Colour", "Layout", "Imagery", "Tone", "Hierarchy"];
     await test.step("the person rewords a category and moves it up, which writes the list to the folder", async () => {
-      sentScreenUrl = page.url();
-      await page.goto(categoriesUrl());
+      await page.getByRole("link", { name: "CATEGORIES" }).click();
+      await expect(page).toHaveURL(categoriesUrl());
       await expect(activeCategoryNames(page)).toHaveText([
         "Typography",
         "Colour",
@@ -149,7 +148,7 @@ test("an agent and a person take a session through two rounds", async ({ page, b
       await expect(activeCategoryNames(otherPage)).toHaveText(editedOrder);
       await expect(activeCategories(otherPage).getByText(EDITED_GUIDANCE)).toBeVisible();
       await otherBrowser.close();
-      await page.goto(sentScreenUrl);
+      await page.goBack();
       await expect(page.getByText(/R1 is with the agent/)).toBeVisible();
     });
 

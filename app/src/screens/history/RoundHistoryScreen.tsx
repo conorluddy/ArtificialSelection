@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { asId, type RoundId, type WorkspaceId } from "../../domain/ids";
 import { type QueryState, useStudioQuery } from "../../services/useStudioQuery";
 import { ScreenFrame } from "../../shell/ScreenFrame";
+import { sessionTrail } from "../../shell/trail";
 import type { ScreenProps } from "../screen.types";
 import styles from "./history.module.css";
 import { InputSummary } from "./InputSummary";
@@ -40,7 +41,11 @@ export function RoundHistoryScreen({ route, navigate }: ScreenProps<"history">) 
   const selectedEntry = entries.find((entry) => entry.round.id === selectedRoundId);
 
   return (
-    <ScreenFrame title={workspace.value.name} navigate={navigate}>
+    <ScreenFrame
+      title="Round history"
+      trail={sessionTrail(workspace.value.id, workspace.value.name)}
+      navigate={navigate}
+    >
       <div className={styles.layout}>
         <section className={styles.treePanel}>
           <header className={styles.panelHeader}>

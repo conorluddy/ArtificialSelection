@@ -15,23 +15,63 @@
   height: 40px;
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
   padding: 0 6px 0 14px;
   background: var(--sel-glass-bar);
   border: 1px solid var(--sel-line-panel);
   border-radius: 3px;
 }
 
-.homeLink {
+.trail {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.crumb,
+.crumbName {
+  flex: none;
+  white-space: nowrap;
   font-family: var(--font-sel-mono);
   font-size: var(--sel-font-size-label);
   letter-spacing: var(--sel-tracking-label);
+  text-transform: uppercase;
+  text-decoration: none;
   color: var(--sel-text-secondary);
 }
 
+.crumb:hover,
+.crumbName:hover {
+  color: var(--sel-text-primary);
+}
+
+/* A session's name can be any length, so it is the step that shortens when the bar runs out of room. */
+.crumbName {
+  flex: 0 1 auto;
+  min-width: 3ch;
+  max-width: 28ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.crumbSeparator {
+  flex: none;
+  font-family: var(--font-sel-mono);
+  font-size: var(--sel-font-size-label);
+  color: var(--sel-text-secondary);
+}
+
+/* The current step: the same type as the steps before it, told apart by colour alone. */
 .title {
+  flex: none;
   margin: 0;
-  font: inherit;
+  font-family: var(--font-sel-mono);
+  font-size: var(--sel-font-size-label);
+  font-weight: inherit;
+  letter-spacing: var(--sel-tracking-label);
+  text-transform: uppercase;
+  white-space: nowrap;
   color: var(--sel-text-primary);
 }
 
@@ -55,6 +95,37 @@
 
 .saveFailed {
   color: var(--sel-signal-negative, var(--sel-text-primary));
+}
+
+/* The end of the turn sits where the eye finishes. Nothing shows while the round has no action to offer. */
+.dock {
+  position: fixed;
+  right: 24px;
+  bottom: 20px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px;
+  background: var(--sel-glass-tip);
+  border: 1px solid var(--sel-line-panel);
+  border-radius: 3px;
+}
+
+.dock:empty {
+  display: none;
+}
+
+.topBarLink {
+  font-family: var(--font-sel-mono);
+  font-size: var(--sel-font-size-label);
+  letter-spacing: var(--sel-tracking-label);
+  color: var(--sel-text-secondary);
+  text-decoration: none;
+}
+
+.topBarLink:hover {
+  color: var(--sel-text-primary);
 }
 
 .siteNotice {

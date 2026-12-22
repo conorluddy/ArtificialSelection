@@ -7,6 +7,7 @@ import { RouteLink } from "../../routing/RouteLink";
 import { useStudioMutation } from "../../services/useStudioMutation";
 import { useStudioQuery } from "../../services/useStudioQuery";
 import { ScreenFrame } from "../../shell/ScreenFrame";
+import { roundTrail } from "../../shell/trail";
 import type { ScreenProps } from "../screen.types";
 import styles from "./SendToAgentScreen.module.css";
 
@@ -29,6 +30,10 @@ export function SendToAgentScreen({ route, navigate }: ScreenProps<"send">) {
       if (!round) {
         return fail("not-found", `Round ${roundId} is not in this session.`);
       }
+      const workspace = await repository.getWorkspace(workspaceId);
+      if (!workspace.ok) {
+        return workspace;
+      }
       const regions = await repository.listRegions({ workspaceId });
       const judgments = await repository.listJudgments({ workspaceId });
       if (!regions.ok) {
@@ -41,6 +46,7 @@ export function SendToAgentScreen({ route, navigate }: ScreenProps<"send">) {
         regions.value.filter((region) => region.roundId === roundId).map((region) => region.id),
       );
       return succeed({
+        sessionName: workspace.value.name,
         round,
         nextRound: rounds.value.find((candidate) => candidate.number === round.number + 1) ?? null,
         regionCount: regionIds.size,
@@ -49,16 +55,15 @@ export function SendToAgentScreen({ route, navigate }: ScreenProps<"send">) {
     },
     [workspaceId, roundId],
   );
-  const sheetRoute = { name: "sheet", workspaceId: route.workspaceId, roundId: route.roundId } as const;
-  const frame = (children: ReactNode, round?: Round) => (
+  const frame = (children: ReactNode) => (
     <ScreenFrame
-      title={round ? `Send R${round.number} to the agent` : "Send to agent"}
+      title="Send to agent"
+      trail={roundTrail(
+        route.workspaceId,
+        route.roundId,
+        data.status === "ready" ? data.value.sessionName : undefined,
+      )}
       navigate={navigate}
-      titleAdornment={
-        <RouteLink to={sheetRoute} navigate={navigate} className={styles.backLink}>
-          ← SHEET
-        </RouteLink>
-      }
     >
       <GlassPanel className={styles.panel}>{children}</GlassPanel>
     </ScreenFrame>
@@ -93,10 +98,9 @@ export function SendToAgentScreen({ route, navigate }: ScreenProps<"send">) {
           </RouteLink>
         ) : null}
       </div>,
-      round,
     );
   }
-  return frame(<SendForm round={round} regionCount={regionCount} judgmentCount={judgmentCount} />, round);
+  return frame(<SendForm round={round} regionCount={regionCount} judgmentCount={judgmentCount} />);
 }
 
 // === PRIVATE HELPERS ===

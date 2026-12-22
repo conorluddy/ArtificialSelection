@@ -3,11 +3,10 @@ import { useRef, useState } from "react";
 import { createId, type RegionId } from "../../domain/ids";
 import type { StudioError } from "../../domain/result";
 import type { RegionRect, RoundStatus } from "../../domain/studio.types";
-import { RouteLink } from "../../routing/RouteLink";
 import { useStudioMutation } from "../../services/useStudioMutation";
 import type { DeletedRegion } from "../../session/repository.types";
-import { RoundAction } from "../../shell/RoundAction";
 import { ScreenFrame } from "../../shell/ScreenFrame";
+import { roundTrail } from "../../shell/trail";
 import type { ScreenProps } from "../screen.types";
 import styles from "./Inspect.module.css";
 import { InspectCanvas, type RegionDraft } from "./InspectCanvas";
@@ -24,9 +23,8 @@ import { usePopoverPosition, useViewportSize } from "./useStageLayout";
 /** Canvas screen: 03 Inspect and mark + 04 Region popover. */
 export function InspectScreen({ route, navigate }: ScreenProps<"inspect">) {
   const data = useInspectData(route.workspaceId, route.roundId, route.variantId);
-  // Held above the per-variant view, so a reviewer stepping through designs keeps marking at the same zoom.
+  // Held above the per-variant view, so a reviewer stepping through designs keeps the same zoom.
   const [zoomMode, setZoomMode] = useState<ZoomMode>("fit");
-  const [isMarking, setIsMarking] = useState(false);
   if (data.status !== "ready") {
     return (
       <ScreenFrame title="Inspect" navigate={navigate}>
@@ -42,7 +40,7 @@ export function InspectScreen({ route, navigate }: ScreenProps<"inspect">) {
       data={data.value}
       route={route}
       navigate={navigate}
-      viewing={{ zoomMode, setZoomMode, isMarking, setIsMarking }}
+      viewing={{ zoomMode, setZoomMode }}
     />
   );
 }
@@ -57,8 +55,6 @@ const ZOOM_OPTIONS = [
 interface ViewingState {
   zoomMode: ZoomMode;
   setZoomMode(zoomMode: ZoomMode): void;
-  isMarking: boolean;
-  setIsMarking(update: boolean | ((current: boolean) => boolean)): void;
 }
 
 function InspectReady({
@@ -67,12 +63,13 @@ function InspectReady({
   navigate,
   viewing,
 }: ScreenProps<"inspect"> & { data: InspectData; viewing: ViewingState }) {
-  const { zoomMode, setZoomMode, isMarking, setIsMarking } = viewing;
+  const { zoomMode, setZoomMode } = viewing;
   const { round, variant, variants, regions } = data;
   const brief = round.inputs.brief;
   const { artwork } = variant;
   const lockedReason = lockedReasonFor(round.status);
-  const isMarkingActive = isMarking && lockedReason === null;
+  // There is no marking mode to switch on: a round that can take marks is always being marked.
+  const isMarkingActive = lockedReason === null;
   const variantLabel = `V-${String(variant.number).padStart(2, "0")}`;
   const [isOverlayHidden, setIsOverlayHidden] = useState(false);
   const [draft, setDraft] = useState<RegionDraft>({ kind: "none" });
@@ -151,19 +148,10 @@ function InspectReady({
   });
 
   const titleAdornment = (
-    <>
-      <RouteLink
-        className={styles.sheetLink}
-        to={{ name: "sheet", workspaceId: route.workspaceId, roundId: route.roundId }}
-        navigate={navigate}
-      >
-        ← SHEET · R{round.number}
-      </RouteLink>
-      <span className={styles.counter}>
-        {String(variant.number).padStart(2, "0")} / {String(variants.length).padStart(2, "0")} ·{" "}
-        {brief.canvas.widthPx} × {brief.canvas.heightPx}
-      </span>
-    </>
+    <span className={styles.counter}>
+      {String(variant.number).padStart(2, "0")} / {String(variants.length).padStart(2, "0")} ·{" "}
+      {brief.canvas.widthPx} × {brief.canvas.heightPx}
+    </span>
   );
 
   const actions = (
@@ -192,23 +180,18 @@ function InspectReady({
       <Button variant="secondary" glyph="↓" onClick={() => navigate({ ...route, name: "export" })}>
         Export
       </Button>
-      <Button
-        variant={isMarkingActive ? "primary" : "secondary"}
-        aria-pressed={isMarkingActive}
-        disabled={lockedReason !== null}
-        onClick={() => {
-          setIsMarking((wasMarking) => !wasMarking);
-          setDraft({ kind: "none" });
-        }}
-      >
-        ◆ Marking
-      </Button>
-      <RoundAction workspaceId={route.workspaceId} roundId={route.roundId} navigate={navigate} />
     </>
   );
 
   return (
-    <ScreenFrame title={variantLabel} navigate={navigate} titleAdornment={titleAdornment} actions={actions}>
+    <ScreenFrame
+      title={variantLabel}
+      trail={roundTrail(route.workspaceId, route.roundId, data.workspace.name)}
+      navigate={navigate}
+      titleAdornment={titleAdornment}
+      actions={actions}
+      roundAction={{ workspaceId: route.workspaceId, roundId: route.roundId }}
+    >
       <div ref={stageRef} className={styles.stage}>
         <div className={styles.canvasArea}>
           <InspectCanvas

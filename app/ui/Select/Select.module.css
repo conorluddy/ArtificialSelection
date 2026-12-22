@@ -5,14 +5,18 @@
     justify-content: space-between;
     gap: var(--sel-space-5);
     min-inline-size: 150px;
-    block-size: var(--sel-height-small);
-    padding: 0 9px;
+    /* Sized by the same padding as a chip, so the two line up in a filter bar. */
+    padding: var(--sel-space-5) var(--sel-space-6);
     border: 1px solid var(--sel-line);
     border-radius: var(--sel-radius-control);
     background: var(--sel-fill-field);
     color: var(--sel-bone);
-    font-family: var(--font-sel-sans);
-    font-size: var(--sel-font-size-body);
+    /* The same type as the chips and segmented controls it sits beside. */
+    font-family: var(--font-sel-mono);
+    font-size: var(--sel-font-size-ui);
+    letter-spacing: var(--sel-tracking-tag);
+    text-transform: uppercase;
+    white-space: nowrap;
     cursor: pointer;
 
     &:hover:not(:disabled) {

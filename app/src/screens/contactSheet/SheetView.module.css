@@ -87,7 +87,8 @@
 
 .hint {
   position: fixed;
-  right: 24px;
+  /* Left, so the bottom-right corner belongs to the round action. */
+  left: 24px;
   bottom: 20px;
   display: flex;
   align-items: center;

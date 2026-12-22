@@ -60,10 +60,23 @@ describe("InspectScreen on a ready round", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Next ›" }));
     expect(navigate).toHaveBeenLastCalledWith(expect.objectContaining({ variantId: "02-v02" }));
   });
+
+  test("arrow keys step between designs until a region is placed, then they move it", async () => {
+    const { navigate, client } = await renderInspect("02", "02-v01");
+    await startMarking();
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(navigate).toHaveBeenLastCalledWith(expect.objectContaining({ variantId: "02-v02" }));
+    navigate.mockClear();
+    fireEvent.keyDown(window, { key: "r" });
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(navigate).not.toHaveBeenCalled();
+    fireEvent.keyDown(window, { key: "Enter" });
+    await waitFor(() => expect(client.putLog.at(-1)?.judgments.regions).toHaveLength(1));
+  });
 });
 
 describe("InspectScreen keeps what the person was doing", () => {
-  test("a ready round offers Send to agent from the top bar", async () => {
+  test("a ready round offers Send to agent", async () => {
     const { navigate } = await renderInspect("02", "02-v01");
     fireEvent.click(await screen.findByRole("button", { name: /Send to agent/ }));
     expect(navigate).toHaveBeenCalledWith({ name: "send", workspaceId: "demo", roundId: "02" });
@@ -142,11 +155,15 @@ describe("InspectScreen keeps what the person was doing", () => {
 });
 
 describe("InspectScreen on a judged round", () => {
-  test("marking is disabled and the reason is shown", async () => {
-    await renderInspect("01", "01-v02");
-    const marking = await screen.findByRole("button", { name: "◆ Marking" });
-    expect((marking as HTMLButtonElement).disabled).toBe(true);
+  test("dragging draws nothing and the reason is shown", async () => {
+    const { client } = await renderInspect("01", "01-v02");
+    fireEvent.click(await screen.findByRole("button", { name: "100%" }));
     expect(screen.getByRole("note").textContent).toBe("Sent to the agent; marks are locked.");
+    drawRectangle({ x: 10, y: 20 }, { x: 110, y: 70 });
+    fireEvent.keyDown(window, { key: "r" });
+    fireEvent.keyDown(window, { key: "Enter" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(client.putLog).toEqual([]);
   });
 
   test("the popover shows the judgment but cannot change it", async () => {
@@ -184,9 +201,9 @@ async function renderInspect(roundId: string, variantId: string) {
   return { client, navigate };
 }
 
+/** Marking needs no switching on; this only sets the zoom so test coordinates are artwork pixels. */
 async function startMarking() {
   fireEvent.click(await screen.findByRole("button", { name: "100%" }));
-  fireEvent.click(await screen.findByRole("button", { name: "◆ Marking" }));
 }
 
 function drawRectangle(from: { x: number; y: number }, to: { x: number; y: number }) {
