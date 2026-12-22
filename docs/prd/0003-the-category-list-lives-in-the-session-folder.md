@@ -1,7 +1,7 @@
 ---
 id: PRD-0003
 title: The category list lives in the session folder
-status: approved
+status: shipped
 date: "2026-12-21"
 ---
 
