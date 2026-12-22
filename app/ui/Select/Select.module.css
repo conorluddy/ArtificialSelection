@@ -11,8 +11,12 @@
     border-radius: var(--sel-radius-control);
     background: var(--sel-fill-field);
     color: var(--sel-bone);
-    font-family: var(--font-sel-sans);
-    font-size: var(--sel-font-size-body);
+    /* The same type as the chips and segmented controls it sits beside. */
+    font-family: var(--font-sel-mono);
+    font-size: var(--sel-font-size-ui);
+    letter-spacing: var(--sel-tracking-tag);
+    text-transform: uppercase;
+    white-space: nowrap;
     cursor: pointer;
 
     &:hover:not(:disabled) {
