@@ -11,31 +11,46 @@ date: "2026-12-24"
 
 ## Problem
 
-By round five the designer suspects that round two was better. Finding the exact earlier image requires leaving the current sheet, and asking the agent to remake it risks losing the detail that made it work.
+By round five the designer suspects that round two was better. The contact sheet shows one round at a time, so finding the earlier image means leaving the current sheet for the history screen, and asking the agent to remake it risks losing the detail that made it work. Ending has the same gap: the person says in chat which design they chose, and the agent is told to name it by round and id, but nothing in the session folder records the choice, so another agent reopening the session cannot know it.
 
 ## Goals
 
-- Keep the best design so far visible as an unchanged benchmark. Let the person finish with it even after several more rounds.
+- The best design so far stays in view as an unchanged benchmark while new rounds arrive.
+- The person can finish with it, after any number of later rounds, without another render.
+- The benchmark and the final choice are in the session folder, so they survive the server and the agent (ADR-0002).
 
 ## Non-goals
 
-- Automatically promoting the highest rating, generating variations, or treating the benchmark as a required parent.
+- Promoting the highest-rated variant automatically.
+- Making variations of the survivor, or treating it as the parent of the next round. Choosing what a round starts from is PRD-0009.
+- Comparing the survivor with another variant. That is PRD-0008.
 
 ## Open questions
 
-- Should a session have one reigning design or several? [ASSUMPTION: confirm] Start with one survivor per session.
+- **Where it is stored.** This is the first record the person writes that belongs to the session, not to a round, and that stays editable after rounds lock. It is a new file and a contract change (ADR-0002, ADR-0003), and needs an ADR and a contract version.
+- **One survivor or several.** Options: one per session; or a short list, with one marked as leading.
+- **Who owns "the final design".** Nothing marks a session as finished today. Options: requirement 9 stays here; or finishing a session gets its own PRD. Either way three things are undecided:
+  - what happens to a `ready` round when the person finishes: sent with its judgments as they stand, or left unsent;
+  - whether only the survivor can be chosen, or any variant;
+  - whether `start_round` is refused afterwards, or the session can go on.
 
 ## Requirements
 
-1. From a ready or judged round, the person MUST be able to designate a variant as the survivor, replace it or clear the designation. The page MUST show the source round and variant together, because variant IDs recur.
-2. The contact sheet MUST show the survivor alongside new work. If it already appears on that sheet, the page MUST label the existing tile once. Carrying it forward MUST consume no rendering slot and MUST leave the round count unchanged.
-3. Inspect and export MUST use the original image, with the original judgments available in context. Changing the designation MUST NOT alter a judged round, duplicate a judgment or record a new rating.
-4. Reopening the session MUST restore the current survivor. The agent MUST receive its identity and image location when opening the session and starting a round, with guidance that it is a benchmark unless explicitly selected as a source.
-5. The person MUST be able to choose the survivor as the final result and communicate its exact identity to the agent without requesting another render. Simply pinning it MUST NOT end the session.
-6. If the original is unavailable, the page MUST identify the missing source and offer recovery or clearing. It MUST NOT silently substitute a newer variant with the same ID.
+1. While a round is `ready` or `judged`, the review page MUST let the person designate one of its variants as the session's survivor, replace the survivor with it, or clear the designation. A session has at most one survivor [ASSUMPTION: confirm].
+2. The server MUST store the survivor in the session folder as a round number and a variant ID, validated like every other record. A refused write MUST leave the folder as it was.
+3. Wherever the review page shows the survivor, it MUST label it with its round and its variant, such as R1 V-02, because variant IDs repeat from round to round.
+4. The contact sheet of every round MUST show the survivor beside that round's variants. When the survivor belongs to the round on screen, the page MUST label its tile and MUST NOT show a second copy.
+5. The survivor MUST NOT count towards any other round's variant count or its limit, and designating one MUST NOT create a file in any round folder.
+6. Opening the survivor MUST open the original variant in its own round, with its regions and judgments, and exporting it MUST give the bytes of the original image file.
+7. Designating, replacing or clearing the survivor MUST NOT change any round, variant or judgments file.
+8. `open_session` and `start_round` MUST return the survivor's round, variant ID and image path. The server's guidance MUST say that it is the design to beat, and is not what the next round starts from unless the person says so.
+9. The review page MUST let the person choose the survivor as the final design. The server MUST record that choice in the session folder, and `get_feedback` and `open_session` MUST return it with guidance telling the agent to stop rendering and name the design by round and id. A `ready` round is sent with its judgments as they stand [ASSUMPTION: confirm].
+10. Designating a survivor MUST NOT end the session or send a round.
+11. If the survivor's variant record or image is missing, then the server MUST report it with the other session problems (PRD-0001 requirement 10), and the review page MUST offer to clear the designation. It MUST NOT show another variant in its place.
+12. The project site, which has no server, MUST keep working: the survivor stays in the tab.
 
 ## Success criteria
 
-- Pin R1/V02, then render a full R2 including a different V02. Both images are visible. Reopen and verify that exporting the survivor yields the original R1/V02 bytes.
-- Replace the survivor, clear it and reopen. The earlier judged files remain byte-for-byte unchanged.
-- Choose R1/V02 over all of R3. The agent can name that exact winner and finish without opening R4.
+- Designate R1 V-02, then have the agent render a full round 2 with its own V-02. Both images are on the round 2 sheet, round 2 still counts only its own variants, and after reopening the session the survivor's export is the original R1 V-02 file, byte for byte.
+- Replace the survivor, clear it and reopen. Every round folder is unchanged, byte for byte.
+- Choose R1 V-02 as the final design while round 3 is `ready`. The agent reads that exact round and variant from `get_feedback` and stops without starting round 4.

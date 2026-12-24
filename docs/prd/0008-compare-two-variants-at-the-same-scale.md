@@ -11,33 +11,46 @@ date: "2026-12-24"
 
 ## Problem
 
-Two finalists differ only in headline spacing. Moving between inspection screens resets the designer's point of reference, while labels and earlier ratings can bias a close call.
+Two finalists differ only in headline spacing. The inspect screen shows one variant at a time, at Fit or 100%, and the arrow keys step through one round only, so a design from round one cannot be put beside one from round three. Moving between screens resets the designer's point of reference, and the labels, marks and earlier ratings on each screen can bias a close call. Every variant in a session has the same pixel size, because the brief fixes the canvas and `add_variant` refuses anything else, so two variants can be laid over each other exactly; the page has no view that does.
 
 ## Goals
 
-- Compare the same detail at the same scale across variants and rounds.
-- Let the person judge the artwork before seeing which version they previously preferred.
+- The person compares the same detail at the same scale across variants and rounds.
+- The person can judge the artwork before seeing which version they preferred earlier.
 
 ## Non-goals
 
-- Automatic image scoring, alignment of moved elements, or running a knockout tournament.
+- Scoring images or finding differences automatically.
+- Aligning elements that moved between two variants.
+- A knockout tournament over a whole round.
+- A new kind of judgment. Comparing writes nothing; what the person does next uses actions that already exist.
 
 ## Open questions
 
-- Is a sequence of blind pairwise choices useful enough to warrant a tournament later, or does manual pairing suffice?
-- Should a preference be stored separately or simply lead to Pick or Keep as survivor? [ASSUMPTION: confirm] Reuse existing actions after revealing the pair.
+- **How the pair is chosen.** Options: select two tiles on the contact sheet, which builds on PRD-0007's current variant; "compare with" from the inspect screen; or both.
+- **Whether a preference is stored.** Options: nothing is stored, and the view offers pick (PRD-0007) and keep as survivor (PRD-0006) when those exist, as below; or a preference between two variants becomes a record of its own, which is a contract change and needs an ADR.
+- **Whether a tournament is worth having later.** Options: manual pairing is enough; or a sequence of blind pairs over a shortlist gets its own PRD.
 
 ## Requirements
 
-1. The person MUST be able to choose two distinct variants in the same session, including an earlier survivor, without first rating either. Same-numbered variants in different rounds MUST remain distinguishable.
-2. Side by side, instant switching and a draggable divider MUST use the same canvas scale and centre for both images. Zooming, panning, swapping sides and changing modes MUST keep the same artwork point in view.
-3. A keyboard user MUST be able to switch images, move the divider, reset the view and return to the originating selection. The controls MUST have accessible names.
-4. In blind mode the page MUST randomise the initial assignment to A and B, hide identifying labels, ratings, marks and provenance from visible and accessible UI, and keep the assignment stable until reveal. The artwork itself MUST remain unchanged.
-5. Reveal MUST identify the original round and variant for each side. Viewing or swapping MUST leave judgments untouched. Any explicit selection after reveal MUST target the displayed source and respect judged-round locks.
-6. If either image fails to load, the page MUST identify the affected side, offer retry or replacement and disable comparison until both images are available.
+1. The review page MUST let the person choose any two different variants of one session, from the same round or from different rounds, whether or not either has been rated.
+2. The compare view MUST offer three modes: side by side, switching between the two in place, and one image over the other with a divider the person drags.
+3. In every mode the compare view MUST draw both images at the same scale with the same point of the artwork at the same place. After a zoom, a scroll, a swap of sides or a change of mode the two MUST still agree to within 1 px on screen [ASSUMPTION: confirm].
+4. The compare view MUST offer the zoom levels the inspect screen has, Fit and 100% [ASSUMPTION: confirm].
+5. The compare view MUST be usable with the keyboard alone: switch image, move the divider by 10 px or by 1 px with Alt [ASSUMPTION: confirm], reset the view and leave. Each control MUST have an accessible name.
+6. When PRD-0007's keys are present, C on the contact sheet MUST open the compare view for the selected pair.
+7. Leaving the compare view MUST return the person to the screen they came from, with its filter and current variant as they were.
+8. In blind mode the compare view MUST assign the two variants to A and B at random and keep that assignment until the person reveals it.
+9. Until the reveal, blind mode MUST keep round and variant labels, ratings, flags, marks and provenance out of the visible text, the accessible names, the page title and the address.
+10. Blind mode MUST NOT change the pixels of either image.
+11. The reveal MUST show the round and variant of each side, such as R1 V-01 and R3 V-01.
+12. Viewing, swapping, changing mode and revealing MUST NOT write to the session folder.
+13. An action offered after the reveal MUST apply to the variant shown on that side and MUST follow that action's own rules, including the lock on a judged round.
+14. If either image fails to load, then the compare view MUST say which side failed, offer to retry or to choose another variant, and offer no comparison controls until both have loaded.
+15. The compare view MUST work on the project site, which has no server.
 
 ## Success criteria
 
-- Compare two test images with registration marks and a shifted headline. Zoom into a corner, switch modes and move the divider. The marks stay aligned and the shift remains visible.
-- Compare R1/V01 with R3/V01 blind, swap sides and reveal. Verify the identities against the displayed artwork and confirm neither round changed.
-- Complete the comparison by keyboard and return to the same contact-sheet filter and focused variant.
+- Compare two test images that carry registration marks and differ by a shifted headline. Zoom to a corner, change mode and drag the divider: the marks stay aligned and the shift stays visible.
+- Compare R1 V-01 with R3 V-01 blind. Before the reveal neither label appears on the page, in its accessible names or in the address. Swap sides and reveal: each label is on the image it belongs to, and no file in the session folder changed.
+- Complete a comparison with the keyboard alone and return to the same contact-sheet filter and current variant.
