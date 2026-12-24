@@ -1,7 +1,7 @@
 ---
 id: PRD-0005
 title: Choose how widely the next round explores
-status: approved
+status: shipped
 date: "2026-12-24"
 ---
 
@@ -37,7 +37,7 @@ None. Decided on 2026-12-24:
 
 ## Requirements
 
-1. While a round is `ready`, the send screen MUST offer the directions below as one choice that can be cleared, with each direction's explanation visible.
+1. While a round is `ready`, the send screen MUST offer the directions below as one choice that can be cleared, with the chosen direction's explanation visible and the others' available on hover.
 
    | Direction | What the agent is told |
    | --- | --- |

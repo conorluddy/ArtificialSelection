@@ -281,7 +281,7 @@ export function createSessionRepository(options: SessionRepositoryOptions): Sess
       return succeed(variants);
     },
 
-    async judgeRound(id, personNote) {
+    async judgeRound(id, sent) {
       const round = findRound(id);
       if (!round) {
         return fail("not-found", `Round ${id} is not in session ${sessionId}.`);
@@ -294,7 +294,7 @@ export function createSessionRepository(options: SessionRepositoryOptions): Sess
           true,
         );
       }
-      const judged = await client.judgeRound(sessionId, round.directory, personNote);
+      const judged = await client.judgeRound(sessionId, round.directory, sent);
       if (!judged.ok) {
         return judged;
       }

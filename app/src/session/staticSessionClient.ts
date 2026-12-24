@@ -50,8 +50,8 @@ export function createStaticSessionClient(
       withSessions((client) => client.putCategories(sessionId, categories)),
     putJudgments: (sessionId, directory, judgments) =>
       withSessions((client) => client.putJudgments(sessionId, directory, judgments)),
-    judgeRound: (sessionId, directory, personNote) =>
-      withSessions((client) => client.judgeRound(sessionId, directory, personNote)),
+    judgeRound: (sessionId, directory, sent) =>
+      withSessions((client) => client.judgeRound(sessionId, directory, sent)),
     variantImageUrl: (sessionId, directory, image) => `${root}/${sessionId}/rounds/${directory}/${image}`,
     referenceImageUrl: (sessionId, file) => `${root}/${sessionId}/references/${file}`,
     // Nothing changes the files behind a static page, so there is nothing to listen for.

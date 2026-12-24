@@ -1,7 +1,7 @@
 import { watch } from "node:fs";
 import { join } from "node:path";
 import { SESSION_PATHS } from "./contract.js";
-import { type JudgmentsRecord, judgmentsRecordSchema } from "./records.js";
+import { type JudgmentsRecord, judgmentsRecordSchema, type RoundDirection } from "./records.js";
 import { fail, ok, type Result } from "./result.js";
 import { readJson } from "./sessionFiles.js";
 import {
@@ -24,6 +24,8 @@ export interface JudgedFeedback {
   summary: string;
   /** The person's note on the whole round. */
   person_note: string | null;
+  /** How widely the person asked the next round to explore; null when they chose nothing. */
+  next_direction: RoundDirection | null;
   judged_at: string;
   judgments: JudgmentsRecord;
 }
@@ -85,6 +87,7 @@ export function readFeedback(context: StudioContext, session: string): Result<Fe
     round: latest.number,
     summary: latest.summary,
     person_note: latest.person_note,
+    next_direction: latest.next_direction ?? null,
     judged_at: latest.judged_at,
     judgments: judgments.data,
   });

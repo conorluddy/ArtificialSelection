@@ -4,21 +4,24 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { connectAgent, type ScriptedAgent } from "../src/mcp/testing.js";
-import { collectPageErrors, markRegionAndRate } from "./person.js";
+import { collectPageErrors, markRegionAndNote, markRegionAndRate } from "./person.js";
 
 // The round loop, end to end: a scripted agent drives the packaged server through a real MCP client while a
 // person works in a real browser.
-// brief → round 1 rendered and ready → the person marks, rates and sends → feedback → the person rewords a
-// category → round 2, which the agent starts with that wording → the person sees it.
+// brief → round 1 rendered and ready → the person marks, rates, notes and sends it as Refine → feedback → the
+// person rewords a category → round 2, which the agent starts with that wording and that direction → the person
+// sees it, with no direction chosen for the round after.
 
 const SESSION = "e2e-poster";
 const CANVAS = { widthPx: 320, heightPx: 200 };
 const EDITED_GUIDANCE = "Colder and quieter than round 1.";
+const UNRATED_NOTE = "Too cold in this corner.";
 
 interface Feedback {
   status: string;
   round: number;
   person_note: string | null;
+  next_direction: string | null;
   judgments: {
     locked: boolean;
     regions: { id: string; variant_id: string; rect: Rect }[];
@@ -97,12 +100,32 @@ test("an agent and a person take a session through two rounds", async ({ page, b
       await expect(page.getByRole("status").filter({ hasText: "SAVED" })).toBeVisible();
     });
 
+    await test.step("mark another part of V-02 with a note and no rating", async () => {
+      await markRegionAndNote(page, {
+        category: "Colour",
+        note: UNRATED_NOTE,
+        from: [0.65, 0.55],
+        to: [0.95, 0.9],
+      });
+      await expect(page.getByRole("status").filter({ hasText: "SAVED" })).toBeVisible();
+    });
+
     let judgmentIds: string[] = [];
-    await test.step("the person sends round 1 with a note while the agent is waiting", async () => {
+    await test.step("the person sends round 1 as Refine with a note while the agent is waiting", async () => {
       const waiting = agent.call<Feedback>("get_feedback", { session: SESSION, wait_seconds: 30 });
       await page.getByRole("button", { name: "Send to agent" }).click();
-      await expect(page.getByText("01 MARKS · 01 JUDGMENTS")).toBeVisible();
+      await expect(page.getByText("02 MARKS · 02 JUDGMENTS")).toBeVisible();
+      await expect(page.getByText(/None chosen/)).toBeVisible();
       await page.getByRole("textbox", { name: /Note on the whole round/ }).fill("Bigger headline.");
+      await page.getByRole("button", { name: "Refine", exact: true }).click();
+      await expect(page.getByRole("button", { name: "Refine", exact: true })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      // Choosing a direction leaves the note as typed.
+      await expect(page.getByRole("textbox", { name: /Note on the whole round/ })).toHaveValue(
+        "Bigger headline.",
+      );
       await page.getByRole("button", { name: "Send to agent" }).click();
       await expect(page.getByText(/R1 is with the agent/)).toBeVisible();
 
@@ -111,18 +134,28 @@ test("an agent and a person take a session through two rounds", async ({ page, b
         status: "judged",
         round: 1,
         person_note: "Bigger headline.",
+        next_direction: "refine",
         judgments: { locked: true },
         unjudged_variants: ["v01", "v03"],
       });
-      expect(feedback.data.judgments.regions.map((region) => region.variant_id)).toEqual(["v02"]);
+      expect(feedback.data.judgments.regions.map((region) => region.variant_id)).toEqual(["v02", "v02"]);
       expect(feedback.data.judgments.judgments).toEqual([
         expect.objectContaining({
           rating: 4,
           note: "Kerning feels loose.",
           category: expect.objectContaining({ name: "Typography" }),
         }),
+        expect.objectContaining({
+          rating: 0,
+          note: UNRATED_NOTE,
+          category: expect.objectContaining({ name: "Colour" }),
+        }),
       ]);
       expect(feedback.guidance).toContain("responds_to");
+      // The direction arrives as a value with its instruction, and the unrated note is to be acted on.
+      expect(feedback.guidance).toContain("Refine");
+      expect(feedback.guidance).toContain("vary one aspect at a time");
+      expect(feedback.guidance).toContain("Act on every note, whether or not its judgment carries a rating");
       await test.step("the agent is handed a crop of what the person marked", () => {
         const [region] = feedback.data.judgments.regions;
         const [crop] = feedback.data.crops;
@@ -177,7 +210,7 @@ test("an agent and a person take a session through two rounds", async ({ page, b
         schema_version: string;
         categories: { name: string }[];
       };
-      expect(stored.schema_version).toBe("1.1.0");
+      expect(stored.schema_version).toBe("1.2.0");
       expect(stored.categories.map((category) => category.name)).toEqual(editedOrder);
     });
 
@@ -193,10 +226,12 @@ test("an agent and a person take a session through two rounds", async ({ page, b
     });
 
     await test.step("round 2 starts with the reworded category, and appears for the person", async () => {
-      const { variants, categories } = await renderRound(agent, root, {
+      const { variants, categories, previousDirection, guidance } = await renderRound(agent, root, {
         variantCount: 2,
         respondsTo: judgmentIds,
       });
+      expect(previousDirection).toBe("refine");
+      expect(guidance).toContain("vary one aspect at a time");
       expect(categories.map((category) => category.name)).toEqual(editedOrder);
       expect(categories.find((category) => category.name === "Tone")?.guidance).toBe(EDITED_GUIDANCE);
       // Every round-two variant names the judgments it responds to.
@@ -209,9 +244,21 @@ test("an agent and a person take a session through two rounds", async ({ page, b
       await expect(page.getByRole("button", { name: "Send to agent" })).toBeVisible();
     });
 
+    await test.step("round 2's send screen starts with no direction chosen", async () => {
+      await page.getByRole("button", { name: "Send to agent" }).click();
+      await expect(page.getByText(/None chosen/)).toBeVisible();
+      for (const label of ["Wild", "Explore", "Refine", "Polish"]) {
+        await expect(page.getByRole("button", { name: label, exact: true })).toHaveAttribute(
+          "aria-pressed",
+          "false",
+        );
+      }
+      await page.goBack();
+    });
+
     await test.step("history lists both rounds and what round 2 acted on", async () => {
       await page.getByRole("link", { name: /HISTORY/ }).click();
-      await expect(page.getByText(/JUDGMENTS ACTED ON · 01/)).toBeVisible();
+      await expect(page.getByText(/JUDGMENTS ACTED ON · 02/)).toBeVisible();
     });
 
     expect(pageErrors).toEqual([]);
@@ -230,10 +277,13 @@ async function renderRound(
 ): Promise<{
   variants: { id: string; responds_to: string[] }[];
   categories: { id: string; name: string; guidance: string }[];
+  previousDirection: string | null;
+  guidance: string;
 }> {
   const started = await agent.call<{
     round: number;
     categories: { id: string; name: string; guidance: string }[];
+    previous_direction: string | null;
   }>("start_round", { session: SESSION });
   expect(started.isError).toBe(false);
   const variants: { id: string; responds_to: string[] }[] = [];
@@ -251,7 +301,12 @@ async function renderRound(
     expect(added.isError).toBe(false);
     variants.push(added.data.variant);
   }
-  return { variants, categories: started.data.categories };
+  return {
+    variants,
+    categories: started.data.categories,
+    previousDirection: started.data.previous_direction,
+    guidance: started.guidance ?? "",
+  };
 }
 
 type Photon = typeof import("@silvia-odwyer/photon-node");

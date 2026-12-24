@@ -1,3 +1,4 @@
+import { roundDirectionFor } from "@session/contract";
 import { Button } from "@ui";
 import type { RoundId } from "../../domain/ids";
 import { polarityOf } from "../../domain/polarity";
@@ -40,6 +41,8 @@ export function InputSummary({ entry, rounds, variantsByRoundId, workspaceId, na
           <dd>{round.summary ?? "The agent is still rendering this round."}</dd>
           <dt>YOUR NOTE</dt>
           <dd>{round.personNote ?? "None"}</dd>
+          <dt>DIRECTION</dt>
+          <dd>{round.nextDirection ? roundDirectionFor(round.nextDirection).label : "None"}</dd>
           <dt>VARIANT LIMIT</dt>
           <dd className={styles.mono}>{inputs.requestedCount}</dd>
           {entry.previousRound ? (

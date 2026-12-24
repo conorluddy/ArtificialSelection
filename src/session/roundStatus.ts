@@ -4,6 +4,7 @@ import type {
   JudgmentsRecord,
   ReadyRound,
   RenderingRound,
+  RoundDirection,
   RoundRecord,
   SessionBrief,
 } from "./records.js";
@@ -84,17 +85,28 @@ export function markRoundReady(
   };
 }
 
-/** ready → judged: the person sent the round to the agent. An optional note covers the whole round. */
+/**
+ * ready → judged: the person sent the round to the agent. An optional note covers the whole round, and an
+ * optional direction says how widely the next round explores.
+ */
 export function markRoundJudged(
   round: RoundRecord,
-  input: { personNote: string | null; at: string },
+  input: { personNote: string | null; direction: RoundDirection | null; at: string },
 ): SessionResult<JudgedRound> {
   if (round.status !== "ready") {
     return illegalMove(round, "judged");
   }
   return {
     ok: true,
-    value: { ...round, status: "judged", judged_at: input.at, person_note: input.personNote },
+    value: {
+      ...round,
+      // The record now has the shape of this version, whichever version the round was started under.
+      schema_version: SESSION_SCHEMA_VERSION,
+      status: "judged",
+      judged_at: input.at,
+      person_note: input.personNote,
+      next_direction: input.direction,
+    },
   };
 }
 

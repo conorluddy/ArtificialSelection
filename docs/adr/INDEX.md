@@ -10,3 +10,4 @@
 | [ADR-0005](0005-the-project-page-is-the-review-page-built-over-a-committed-session-and-deployed-to-github-pages.md) | The project page is the review page built over a committed session and deployed to GitHub Pages | accepted | 2026-12-19 |
 | [ADR-0006](0006-the-category-list-is-a-file-in-the-session-folder-and-the-contract-moves-to-1-1-0.md) | The category list is a file in the session folder, and the contract moves to 1.1.0 | accepted | 2026-12-22 |
 | [ADR-0007](0007-region-crops-are-derived-files-in-the-round-folder-cut-with-one-webassembly-image-library.md) | Region crops are derived files in the round folder, cut with one WebAssembly image library | accepted | 2026-12-22 |
+| [ADR-0008](0008-the-direction-for-the-next-round-is-a-field-on-the-judged-round-record-and-the-contract-moves-to-1-2-0.md) | The direction for the next round is a field on the judged round record, and the contract moves to 1.2.0 | accepted | 2026-12-24 |

@@ -92,6 +92,8 @@ export function toRound(
     },
     summary: record.summary,
     personNote: record.status === "judged" ? record.person_note : null,
+    // Only the stored value counts: a sentence from an old breadth preset in the note is not read as a direction.
+    nextDirection: record.status === "judged" ? (record.next_direction ?? null) : null,
     createdAt: record.created_at,
   };
 }

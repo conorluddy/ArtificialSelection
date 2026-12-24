@@ -1,6 +1,7 @@
 // Sentences a person can tap into the round note instead of typing them. Each one names something the agent
-// decides between rounds (how many variants, how wide to go), so the note says it in words the agent acts on.
-// A preset is only text in the note: nothing else is stored or sent.
+// decides between rounds (how many variants, what to leave alone), so the note says it in words the agent acts
+// on. A preset is only text in the note: nothing else is stored or sent. How widely the next round explores is
+// not a preset: it is the round's direction, a stored value chosen on the send screen.
 
 // === TYPES ===
 
@@ -9,7 +10,7 @@ export interface NotePreset {
   /** The sentence added to the note. */
   text: string;
   /** Presets in one group contradict each other, so choosing one takes the others out of the note. */
-  group: "breadth" | "count" | "scope";
+  group: "count" | "scope";
 }
 
 // === PUBLIC API ===
@@ -18,17 +19,6 @@ export interface NotePreset {
 export function notePresetsFor(maxVariants: number): readonly NotePreset[] {
   const fewerCount = Math.min(FEWER_VARIANT_COUNT, maxVariants - 1);
   return [
-    {
-      label: "Go wider",
-      text: "For the next round, explore new directions rather than refining these.",
-      group: "breadth",
-    },
-    {
-      label: "Narrow down",
-      text: "For the next round, refine only what I rated well; no new directions.",
-      group: "breadth",
-    },
-    { label: "Nearly there", text: "This is close. Make small refinements only.", group: "breadth" },
     ...(fewerCount >= 1
       ? [
           {

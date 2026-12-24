@@ -31,7 +31,7 @@ import {
 } from "../session/sessionOperations.js";
 import { addVariant, readVariantRecords } from "../session/variants.js";
 import {
-  FEEDBACK_RULES,
+  feedbackGuidance,
   handoverGuidance,
   pendingGuidance,
   roundGuidance,
@@ -141,7 +141,7 @@ export function registerTools(server: McpServer, dependencies: ToolDependencies)
             ...started,
             categories: activeCategories(readCategories(sessionDirectoryFor(context.rootDirectory, session))),
           },
-          guidance: roundGuidance(started.round, started.max_variants),
+          guidance: roundGuidance(started.round, started.max_variants, started.previous_direction),
         })),
       ),
   );
@@ -310,7 +310,10 @@ async function describeFeedback(
   const { crops, missing } = await cropsFor(roundDirectory, feedback, variants);
   return {
     data: { ...feedback, unjudged_variants: unjudged, crops, crops_missing: missing },
-    guidance: FEEDBACK_RULES,
+    guidance: feedbackGuidance({
+      direction: feedback.next_direction,
+      hasNothingToCorrect: feedback.person_note === null && feedback.judgments.judgments.length === 0,
+    }),
   };
 }
 

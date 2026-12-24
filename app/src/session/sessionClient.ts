@@ -2,6 +2,7 @@ import type {
   CategoriesRecord,
   JudgmentsRecord,
   ReferenceManifest,
+  RoundDirection,
   RoundRecord,
   SessionBrief,
   VariantRecord,
@@ -34,6 +35,12 @@ export interface RoundDocument {
   judgments: JudgmentsRecord | null;
 }
 
+/** What the person sends with a round: a note on the whole round and how widely the next one explores. */
+export interface SentRound {
+  personNote: string | null;
+  direction: RoundDirection | null;
+}
+
 /** One row of `GET /__selection/sessions`, newest activity first. */
 export interface SessionSummary {
   session: string;
@@ -60,7 +67,7 @@ export interface SessionClient {
     judgments: JudgmentsRecord,
   ): Promise<Result<JudgmentsRecord>>;
   /** Sends the round to the agent: locks its judgments and marks it judged. */
-  judgeRound(sessionId: string, directory: string, personNote: string | null): Promise<Result<RoundDocument>>;
+  judgeRound(sessionId: string, directory: string, sent: SentRound): Promise<Result<RoundDocument>>;
   /** Where the browser loads a variant image; `image` is relative to the round folder (variants/v01.png). */
   variantImageUrl(sessionId: string, directory: string, image: string): string;
   /** Where the browser loads a reference image; `file` is relative to references/. */
@@ -124,8 +131,11 @@ export function createHttpSessionClient(
       );
       return saved.ok ? succeed(saved.value.judgments) : saved;
     },
-    judgeRound: (sessionId, directory, personNote) =>
-      request(`${roundUrl(sessionId, directory)}/judge`, write("POST", { person_note: personNote })),
+    judgeRound: (sessionId, directory, sent) =>
+      request(
+        `${roundUrl(sessionId, directory)}/judge`,
+        write("POST", { person_note: sent.personNote, direction: sent.direction }),
+      ),
     variantImageUrl: (sessionId, directory, image) =>
       `${roundUrl(sessionId, directory)}/variants/${encodeURIComponent(image.replace(/^variants\//, ""))}`,
     referenceImageUrl: (sessionId, file) => `${sessionUrl(sessionId)}/references/${encodeURIComponent(file)}`,

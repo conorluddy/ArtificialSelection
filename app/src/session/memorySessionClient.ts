@@ -113,7 +113,7 @@ export function createMemorySessionClient(
       round.judgments = structuredClone(judgments);
       return succeed(judgments);
     },
-    async judgeRound(sessionId, directory, personNote) {
+    async judgeRound(sessionId, directory, sent) {
       const round = roundOf(sessionId, directory);
       if (!round) {
         return fail("not-found", `No round ${directory}.`);
@@ -121,7 +121,7 @@ export function createMemorySessionClient(
       if (client.failWritesWith) {
         return fail("server-failed", client.failWritesWith, true);
       }
-      const judged = markRoundJudged(round.round, { personNote, at: now() });
+      const judged = markRoundJudged(round.round, { ...sent, at: now() });
       if (!judged.ok) {
         return fail("locked", judged.error.message);
       }

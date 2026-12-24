@@ -33,7 +33,7 @@ function readyRound(): RoundRecord {
 }
 
 function judgedRound(): RoundRecord {
-  const judged = markRoundJudged(readyRound(), { personNote: null, at });
+  const judged = markRoundJudged(readyRound(), { personNote: null, direction: null, at });
   if (!judged.ok) {
     throw new Error(judged.error.message);
   }
@@ -94,22 +94,32 @@ describe("rendering → ready", () => {
 
 describe("ready → judged", () => {
   test("a ready round becomes judged with the person's note", () => {
-    const outcome = markRoundJudged(readyRound(), { personNote: "Closer.", at });
+    const outcome = markRoundJudged(readyRound(), { personNote: "Closer.", direction: null, at });
     expect(outcome).toMatchObject({
       ok: true,
-      value: { status: "judged", judged_at: at, person_note: "Closer." },
+      value: { status: "judged", judged_at: at, person_note: "Closer.", next_direction: null },
+    });
+  });
+
+  test("the direction the person chose is stored beside the note, and the note is left as typed", () => {
+    const outcome = markRoundJudged(readyRound(), { personNote: "Closer.", direction: "refine", at });
+    expect(outcome).toMatchObject({
+      ok: true,
+      value: { person_note: "Closer.", next_direction: "refine" },
     });
   });
 
   test("a rendering round cannot skip to judged", () => {
-    expect(markRoundJudged(startRound({ number: 1, brief, at }), { personNote: null, at })).toMatchObject({
+    expect(
+      markRoundJudged(startRound({ number: 1, brief, at }), { personNote: null, direction: null, at }),
+    ).toMatchObject({
       ok: false,
       error: { code: "STUDIO_ROUND_TRANSITION" },
     });
   });
 
   test("a judged round cannot be judged again", () => {
-    const outcome = markRoundJudged(judgedRound(), { personNote: null, at });
+    const outcome = markRoundJudged(judgedRound(), { personNote: null, direction: null, at });
     expect(outcome.ok ? "" : outcome.error.message).toContain("final");
   });
 });

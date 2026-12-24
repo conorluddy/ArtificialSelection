@@ -13,8 +13,11 @@
 // Field names are snake_case. Timestamps are ISO 8601 strings. The record shapes are in records.ts; this file
 // holds only constants, so the review page can import it without the schema library.
 
-/** 1.1.0 added categories.json. Any 1.x folder is read; one without the file has the default categories. */
-export const SESSION_SCHEMA_VERSION = "1.1.0";
+/**
+ * 1.1.0 added categories.json. 1.2.0 added next_direction to a judged round. Any 1.x folder is read: one without
+ * categories.json has the default categories, and a judged round without next_direction has no direction.
+ */
+export const SESSION_SCHEMA_VERSION = "1.2.0";
 export const DEFAULT_MAX_VARIANTS = 12;
 
 export const SESSION_PATHS = {
@@ -66,6 +69,50 @@ export const DEFAULT_CATEGORIES: readonly { id: string; name: string; guidance: 
     guidance: "Look at the overall mood and whether it matches the direction in the brief.",
   },
 ];
+
+export const ROUND_DIRECTION_IDS = ["wild", "explore", "refine", "polish"] as const;
+export type RoundDirection = (typeof ROUND_DIRECTION_IDS)[number];
+
+/**
+ * How widely the next round explores, widest first. The person may choose one when sending a round; the
+ * instruction is what the agent is told in place of the general advice.
+ */
+export const ROUND_DIRECTIONS: readonly { id: RoundDirection; label: string; instruction: string }[] = [
+  {
+    id: "wild",
+    label: "Wild",
+    instruction: "Try approaches unrelated to this round, inside the brief and the fixed references.",
+  },
+  {
+    id: "explore",
+    label: "Explore",
+    instruction: "Take what was rated 4 or 5 as a starting point for new directions.",
+  },
+  {
+    id: "refine",
+    label: "Refine",
+    instruction:
+      "Stay close to the designs that have a region rated 4 or 5 or a region with a note, and vary one aspect at a time.",
+  },
+  {
+    id: "polish",
+    label: "Polish",
+    instruction: "Change only what the notes ask to be corrected.",
+  },
+];
+
+/** The label and instruction of a direction id. */
+export function roundDirectionFor(id: RoundDirection): {
+  id: RoundDirection;
+  label: string;
+  instruction: string;
+} {
+  const found = ROUND_DIRECTIONS.find((direction) => direction.id === id);
+  if (!found) {
+    throw new Error(`Unknown round direction ${id}; expected one of ${ROUND_DIRECTION_IDS.join(", ")}.`);
+  }
+  return found;
+}
 
 /** A session folder name; also what the tools accept as `session`. */
 export const SESSION_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,79}$/;

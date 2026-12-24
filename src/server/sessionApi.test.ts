@@ -201,15 +201,34 @@ describe("judgments and judge endpoints", () => {
     expect(readJudgments("02").judgments).toHaveLength(1);
 
     expect((await judge("{}", {})).status).toBe(403);
-    const judged = await judge(JSON.stringify({ person_note: "Go on." }));
+    const roundPath = join(root, "selection/demo/rounds/02/round.json");
+    const before = readFileSync(roundPath, "utf8");
+    for (const direction of ["wider", "Refine", 2, ["refine"]]) {
+      const refused = await judge(JSON.stringify({ person_note: "Go on.", direction }));
+      expect(refused.status).toBe(400);
+      const { error } = await refused.json();
+      expect(error.code).toBe("INVALID_ARGUMENT");
+      expect(error.message).toContain("wild, explore, refine, polish, or null");
+    }
+    expect(readFileSync(roundPath, "utf8")).toBe(before);
+
+    const judged = await judge(JSON.stringify({ person_note: "Go on.", direction: "refine" }));
     expect(judged.status).toBe(200);
     expect((await judged.json()).round).toMatchObject({
       status: "judged",
       person_note: "Go on.",
+      next_direction: "refine",
       judged_at: "2026-12-02T12:00:00.000Z",
     });
     expect(readJudgments("02").locked).toBe(true);
+    expect(JSON.parse(readFileSync(roundPath, "utf8"))).toMatchObject({
+      schema_version: "1.2.0",
+      next_direction: "refine",
+    });
 
+    // The direction locks with the judgments: a second send cannot change it.
+    expect((await judge(JSON.stringify({ direction: "wild" }))).status).toBe(409);
+    expect(JSON.parse(readFileSync(roundPath, "utf8")).next_direction).toBe("refine");
     expect((await judge("{}")).status).toBe(409);
     expect((await put("02", readJudgments("02"))).status).toBe(409);
   });
@@ -307,7 +326,8 @@ describe("writes that arrive at awkward moments", () => {
     expect(fast.status).toBe(200);
     expect(await slow).toBe(409);
     const round = JSON.parse(readFileSync(join(root, "selection/twice/rounds/02/round.json"), "utf8"));
-    expect(round).toMatchObject({ status: "judged", person_note: "first" });
+    // A send that names no direction records that there is none.
+    expect(round).toMatchObject({ status: "judged", person_note: "first", next_direction: null });
   });
 });
 

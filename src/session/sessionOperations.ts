@@ -9,6 +9,7 @@ import {
 import { validateSession } from "./readSession.js";
 import {
   briefInputSchema,
+  type RoundDirection,
   type RoundRecord,
   roundRecordSchema,
   type SessionBrief,
@@ -53,6 +54,8 @@ export interface StartedRound {
   variants_path: string;
   max_variants: number;
   canvas: SessionBrief["canvas"];
+  /** The direction the person sent with the round before this one; null for round 1 or when they chose none. */
+  previous_direction: RoundDirection | null;
 }
 
 export interface ReadiedRound {
@@ -185,6 +188,7 @@ export function startNextRound(context: StudioContext, session: string): Result<
     variants_path: variantsDirectory,
     max_variants: round.max_variants,
     canvas: brief.canvas,
+    previous_direction: latest?.next_direction ?? null,
   });
 }
 

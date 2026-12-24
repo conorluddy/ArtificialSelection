@@ -38,12 +38,15 @@ describe("the session client of a page with no server", () => {
   test("a visitor can judge and send a round, and it holds for the life of the tab only", async () => {
     const { client } = clientOver(bundled);
     const before = Date.now();
-    const sent = await client.judgeRound("demo", "02", "Closer.");
-    expect(sent).toMatchObject({ ok: true, value: { round: { status: "judged", person_note: "Closer." } } });
+    const sent = await client.judgeRound("demo", "02", { personNote: "Closer.", direction: "polish" });
+    expect(sent).toMatchObject({
+      ok: true,
+      value: { round: { status: "judged", person_note: "Closer.", next_direction: "polish" } },
+    });
     const judgedAt =
       sent.ok && sent.value.round.status === "judged" ? Date.parse(sent.value.round.judged_at) : 0;
     expect(judgedAt).toBeGreaterThanOrEqual(before);
-    expect(await client.judgeRound("demo", "02", null)).toMatchObject({
+    expect(await client.judgeRound("demo", "02", { personNote: null, direction: null })).toMatchObject({
       ok: false,
       error: { code: "locked" },
     });

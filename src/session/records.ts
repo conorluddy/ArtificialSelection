@@ -1,5 +1,6 @@
 import * as z from "zod";
 import {
+  ROUND_DIRECTION_IDS,
   SAFE_FILE_NAME_PATTERN,
   SESSION_ID_PATTERN,
   VARIANT_ID_PATTERN,
@@ -126,6 +127,9 @@ const readyRoundSchema = z.strictObject({
   ready_at: timestamp,
 });
 
+/** How widely the next round explores: the person's choice when sending a round. */
+export const roundDirectionSchema = z.enum(ROUND_DIRECTION_IDS);
+
 /** The person sent the round to the agent. Its judgments are locked. */
 const judgedRoundSchema = z.strictObject({
   ...roundBase,
@@ -136,6 +140,8 @@ const judgedRoundSchema = z.strictObject({
   judged_at: timestamp,
   /** The person's note on the whole round, if any. */
   person_note: z.string().nullable(),
+  /** The direction for the round after this one; null or absent (a round judged before 1.2.0) means none. */
+  next_direction: roundDirectionSchema.nullable().optional(),
 });
 
 export const roundRecordSchema = z.discriminatedUnion("status", [
@@ -259,6 +265,7 @@ export type ReadyRound = z.infer<typeof readyRoundSchema>;
 export type JudgedRound = z.infer<typeof judgedRoundSchema>;
 export type RoundRecord = z.infer<typeof roundRecordSchema>;
 export type RoundStatus = RoundRecord["status"];
+export type { RoundDirection } from "./contract.js";
 export type VariantRecord = z.infer<typeof variantRecordSchema>;
 export type VariantInput = z.infer<typeof variantInputSchema>;
 export type SessionRating = z.infer<typeof ratingSchema>;

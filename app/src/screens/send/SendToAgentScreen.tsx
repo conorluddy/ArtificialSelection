@@ -1,3 +1,4 @@
+import { ROUND_DIRECTIONS, type RoundDirection, roundDirectionFor } from "@session/contract";
 import { Button, Chip, GlassPanel, StatusMessage, Textarea } from "@ui";
 import { type ReactNode, useState } from "react";
 import { asId, type RoundId, type WorkspaceId } from "../../domain/ids";
@@ -16,7 +17,7 @@ import styles from "./SendToAgentScreen.module.css";
 
 /**
  * Hands a ready round back to the agent: every mark and judgment on it, plus an optional note on the
- * whole round. Sending locks the round; the agent reads it with its feedback tool and renders the next one.
+ * whole round and an optional direction for the next one. Sending locks the round; the agent reads it with its feedback tool and renders the next one.
  */
 export function SendToAgentScreen({ route, navigate }: ScreenProps<"send">) {
   const workspaceId = asId<WorkspaceId>(route.workspaceId);
@@ -89,6 +90,7 @@ export function SendToAgentScreen({ route, navigate }: ScreenProps<"send">) {
             ? `R${round.number} is with the agent, and it has started R${nextRound.number}.`
             : `R${round.number} is with the agent. Its next round appears here on its own once the agent starts it.`}
           {round.personNote ? ` Your note: “${round.personNote}”` : ""}
+          {round.nextDirection ? ` Direction: ${roundDirectionFor(round.nextDirection).label}.` : ""}
         </StatusMessage>
         {nextRound ? (
           <RouteLink
@@ -116,6 +118,8 @@ function SendForm({
   judgmentCount: number;
 }) {
   const [note, setNote] = useState("");
+  // Kept apart from the note, so choosing, changing or clearing a direction never touches what was typed.
+  const [direction, setDirection] = useState<RoundDirection | null>(null);
   const { state, run } = useStudioMutation();
 
   if (round.status === "rendering") {
@@ -126,8 +130,11 @@ function SendForm({
     );
   }
   const presets = notePresetsFor(round.inputs.brief.maxVariants);
+  const hasNothingToPolish = direction === "polish" && note.trim() === "" && judgmentCount === 0;
   const send = () =>
-    void run((repository) => repository.judgeRound(round.id, note.trim() === "" ? null : note));
+    void run((repository) =>
+      repository.judgeRound(round.id, { personNote: note.trim() === "" ? null : note, direction }),
+    );
   return (
     <form
       className={styles.form}
@@ -140,8 +147,8 @@ function SendForm({
         {String(regionCount).padStart(2, "0")} MARKS · {String(judgmentCount).padStart(2, "0")} JUDGMENTS
       </p>
       <p>
-        The agent reads every mark and judgment on this round, and your note if you add one. The round then
-        locks; new marks go on the next round.
+        The agent reads every mark and judgment on this round, your note if you add one, and the direction if
+        you choose one. The round then locks; new marks go on the next round.
       </p>
       <Textarea
         label="Note on the whole round (optional)"
@@ -166,6 +173,32 @@ function SendForm({
           );
         })}
       </fieldset>
+      <fieldset className={styles.presets}>
+        <legend className={styles.presetsLegend}>DIRECTION FOR THE NEXT ROUND (OPTIONAL)</legend>
+        {ROUND_DIRECTIONS.map(({ id, label, instruction }) => (
+          <Chip
+            key={id}
+            isSelected={direction === id}
+            title={instruction}
+            // Tapping the chosen direction clears it, as tapping a preset takes it out of the note.
+            onClick={() => setDirection(direction === id ? null : id)}
+          >
+            {label}
+          </Chip>
+        ))}
+        <p className={styles.directionHint} aria-live="polite">
+          {direction
+            ? roundDirectionFor(direction).instruction
+            : "None chosen: the agent decides how widely to explore from your ratings."}
+        </p>
+      </fieldset>
+      {hasNothingToPolish ? (
+        <StatusMessage code="CHECK · NOTHING TO POLISH" markShape="diamond-outline" role="status">
+          Polish changes only what your notes ask to be corrected, and this round has no note and no
+          judgments. Sent like this, the agent will ask you what to correct. Add a note or a judgment, or
+          choose another direction.
+        </StatusMessage>
+      ) : null}
       {state.status === "failed" ? (
         <StatusMessage code="E · NOT SENT" markShape="diamond-outline" role="alert">
           {state.error.message}

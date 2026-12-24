@@ -37,6 +37,13 @@
   color: var(--sel-text-tertiary);
 }
 
+.directionHint {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--sel-font-size-hint);
+  color: var(--sel-text-secondary);
+}
+
 .actions {
   display: flex;
   justify-content: flex-end;
