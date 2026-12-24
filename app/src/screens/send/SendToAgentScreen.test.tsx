@@ -11,8 +11,8 @@ function renderSend(services: Awaited<ReturnType<typeof openDemoServices>>["serv
   );
 }
 
-const direction = (label: string) =>
-  screen.getByRole("radio", { name: new RegExp(label) }) as HTMLInputElement;
+const direction = (label: string) => screen.getByRole("button", { name: label }) as HTMLButtonElement;
+const isChosen = (label: string) => direction(label).getAttribute("aria-pressed") === "true";
 
 describe("SendToAgentScreen", () => {
   test("sending a ready round with a note judges it on the server", async () => {
@@ -50,20 +50,27 @@ describe("SendToAgentScreen", () => {
     );
   });
 
-  test("the four directions are offered with their explanations, none chosen, and no breadth presets", async () => {
+  test("the four directions are offered on one row, none chosen, and no breadth presets", async () => {
     const { services } = await openDemoServices();
     renderSend(services, "02");
-    const radios = (await screen.findAllByRole("radio")) as HTMLInputElement[];
-    expect(radios.map((radio) => radio.value)).toEqual(["wild", "explore", "refine", "polish"]);
-    expect(radios.some((radio) => radio.checked)).toBe(false);
-    for (const { instruction } of ROUND_DIRECTIONS) {
-      expect(screen.getByText(instruction)).toBeTruthy();
+    await screen.findByLabelText(/Note on the whole round/);
+    for (const { label, instruction } of ROUND_DIRECTIONS) {
+      expect(direction(label).getAttribute("aria-pressed")).toBe("false");
+      expect(direction(label).title).toBe(instruction);
     }
-    expect((screen.getByRole("button", { name: "Clear direction" }) as HTMLButtonElement).disabled).toBe(
-      true,
-    );
+    expect(screen.getByText(/None chosen/)).toBeTruthy();
     for (const label of ["Go wider", "Narrow down", "Nearly there"]) {
       expect(screen.queryByRole("button", { name: label })).toBeNull();
+    }
+  });
+
+  test("choosing a direction shows what the agent will be told", async () => {
+    const { services } = await openDemoServices();
+    renderSend(services, "02");
+    await screen.findByLabelText(/Note on the whole round/);
+    for (const { label, instruction } of ROUND_DIRECTIONS) {
+      fireEvent.click(direction(label));
+      expect(screen.getByText(instruction)).toBeTruthy();
     }
   });
 
@@ -74,8 +81,8 @@ describe("SendToAgentScreen", () => {
     fireEvent.change(note, { target: { value: "V-01 is closest." } });
     fireEvent.click(direction("Explore"));
     fireEvent.click(direction("Refine"));
-    expect(direction("Refine").checked).toBe(true);
-    expect(direction("Explore").checked).toBe(false);
+    expect(isChosen("Refine")).toBe(true);
+    expect(isChosen("Explore")).toBe(false);
     expect(note.value).toBe("V-01 is closest.");
     fireEvent.click(screen.getByRole("button", { name: /Send to agent/ }));
     await waitFor(() =>
@@ -97,8 +104,9 @@ describe("SendToAgentScreen", () => {
     const typed = note.value;
     fireEvent.click(direction("Explore"));
     fireEvent.click(direction("Refine"));
-    fireEvent.click(screen.getByRole("button", { name: "Clear direction" }));
-    expect(screen.getAllByRole("radio").some((radio) => (radio as HTMLInputElement).checked)).toBe(false);
+    // Tapping the chosen direction again clears it.
+    fireEvent.click(direction("Refine"));
+    expect(ROUND_DIRECTIONS.some(({ label }) => isChosen(label))).toBe(false);
     expect(note.value).toBe(typed);
     expect(screen.getByRole("button", { name: "Fewer variants" }).getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: /Send to agent/ }));

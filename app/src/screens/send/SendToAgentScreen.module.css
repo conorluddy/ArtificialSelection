@@ -37,45 +37,11 @@
   color: var(--sel-text-tertiary);
 }
 
-.directions {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+.directionHint {
+  flex-basis: 100%;
   margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.direction {
-  display: grid;
-  grid-template-columns: auto 72px minmax(0, 1fr);
-  align-items: baseline;
-  gap: 8px;
-  cursor: pointer;
-}
-
-.direction input {
-  margin: 0;
-  accent-color: var(--sel-text-primary);
-}
-
-.directionLabel {
-  font-family: var(--font-sel-mono);
-  font-size: var(--sel-font-size-ui);
-  letter-spacing: var(--sel-tracking-tag);
-  color: var(--sel-text-strong);
-}
-
-.directionInstruction {
   font-size: var(--sel-font-size-hint);
   color: var(--sel-text-secondary);
-}
-
-.directionFooter {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
 }
 
 .actions {

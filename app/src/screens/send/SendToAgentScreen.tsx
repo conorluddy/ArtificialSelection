@@ -173,31 +173,24 @@ function SendForm({
           );
         })}
       </fieldset>
-      <fieldset className={styles.directions}>
+      <fieldset className={styles.presets}>
         <legend className={styles.presetsLegend}>DIRECTION FOR THE NEXT ROUND (OPTIONAL)</legend>
         {ROUND_DIRECTIONS.map(({ id, label, instruction }) => (
-          <label key={id} className={styles.direction}>
-            <input
-              type="radio"
-              name="next-direction"
-              value={id}
-              checked={direction === id}
-              onChange={() => setDirection(id)}
-            />
-            <span className={styles.directionLabel}>{label}</span>
-            <span className={styles.directionInstruction}>{instruction}</span>
-          </label>
-        ))}
-        <div className={styles.directionFooter}>
-          <span className={styles.directionInstruction}>
-            {direction
-              ? "This outranks the agent's reading of your ratings. Your note outranks it."
-              : "None chosen: the agent decides how widely to explore from your ratings."}
-          </span>
-          <Chip disabled={direction === null} onClick={() => setDirection(null)}>
-            Clear direction
+          <Chip
+            key={id}
+            isSelected={direction === id}
+            title={instruction}
+            // Tapping the chosen direction clears it, as tapping a preset takes it out of the note.
+            onClick={() => setDirection(direction === id ? null : id)}
+          >
+            {label}
           </Chip>
-        </div>
+        ))}
+        <p className={styles.directionHint} aria-live="polite">
+          {direction
+            ? roundDirectionFor(direction).instruction
+            : "None chosen: the agent decides how widely to explore from your ratings."}
+        </p>
       </fieldset>
       {hasNothingToPolish ? (
         <StatusMessage code="CHECK · NOTHING TO POLISH" markShape="diamond-outline" role="status">

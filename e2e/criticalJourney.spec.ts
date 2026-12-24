@@ -115,10 +115,13 @@ test("an agent and a person take a session through two rounds", async ({ page, b
       const waiting = agent.call<Feedback>("get_feedback", { session: SESSION, wait_seconds: 30 });
       await page.getByRole("button", { name: "Send to agent" }).click();
       await expect(page.getByText("02 MARKS · 02 JUDGMENTS")).toBeVisible();
-      await expect(page.getByRole("radio")).toHaveCount(4);
-      await expect(page.getByRole("radio", { checked: true })).toHaveCount(0);
+      await expect(page.getByText(/None chosen/)).toBeVisible();
       await page.getByRole("textbox", { name: /Note on the whole round/ }).fill("Bigger headline.");
-      await page.getByRole("radio", { name: /^Refine/ }).check();
+      await page.getByRole("button", { name: "Refine", exact: true }).click();
+      await expect(page.getByRole("button", { name: "Refine", exact: true })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
       // Choosing a direction leaves the note as typed.
       await expect(page.getByRole("textbox", { name: /Note on the whole round/ })).toHaveValue(
         "Bigger headline.",
@@ -243,8 +246,13 @@ test("an agent and a person take a session through two rounds", async ({ page, b
 
     await test.step("round 2's send screen starts with no direction chosen", async () => {
       await page.getByRole("button", { name: "Send to agent" }).click();
-      await expect(page.getByRole("radio")).toHaveCount(4);
-      await expect(page.getByRole("radio", { checked: true })).toHaveCount(0);
+      await expect(page.getByText(/None chosen/)).toBeVisible();
+      for (const label of ["Wild", "Explore", "Refine", "Polish"]) {
+        await expect(page.getByRole("button", { name: label, exact: true })).toHaveAttribute(
+          "aria-pressed",
+          "false",
+        );
+      }
       await page.goBack();
     });
 
