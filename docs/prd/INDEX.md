@@ -14,3 +14,4 @@
 | [PRD-0009](0009-choose-which-traits-to-inherit-and-vary.md) | Choose which traits to inherit and vary | approved | 2026-12-24 |
 | [PRD-0010](0010-trace-variant-ancestry.md) | Trace variant ancestry | approved | 2026-12-24 |
 | [PRD-0011](0011-finish-a-session-with-a-chosen-design.md) | Finish a session with a chosen design | approved | 2026-12-24 |
+| [PRD-0012](0012-review-animated-variants.md) | Review animated variants | draft | 2026-12-24 |
