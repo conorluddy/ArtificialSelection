@@ -6,10 +6,11 @@
 | [PRD-0001](0001-artificial-selection-a-review-surface-between-a-person-and-an-agent-as-an-mcp-server.md) | Artificial Selection: a review surface between a person and an agent, as an MCP server | shipped | 2026-12-19 |
 | [PRD-0002](0002-get-feedback-shows-the-agent-what-was-marked.md) | get_feedback shows the agent what was marked | shipped | 2026-12-21 |
 | [PRD-0003](0003-the-category-list-lives-in-the-session-folder.md) | The category list lives in the session folder | shipped | 2026-12-21 |
-| [PRD-0004](0004-record-what-to-avoid-in-a-taste-profile.md) | Record what to avoid in a taste profile | draft | 2026-12-24 |
-| [PRD-0005](0005-choose-how-widely-the-next-round-explores.md) | Choose how widely the next round explores | draft | 2026-12-24 |
-| [PRD-0006](0006-keep-a-survivor-across-rounds.md) | Keep a survivor across rounds | draft | 2026-12-24 |
-| [PRD-0007](0007-cull-a-round-from-the-keyboard.md) | Cull a round from the keyboard | draft | 2026-12-24 |
-| [PRD-0008](0008-compare-two-variants-at-the-same-scale.md) | Compare two variants at the same scale | draft | 2026-12-24 |
-| [PRD-0009](0009-choose-which-traits-to-inherit-and-vary.md) | Choose which traits to inherit and vary | draft | 2026-12-24 |
-| [PRD-0010](0010-trace-variant-ancestry-and-fork-from-an-earlier-design.md) | Trace variant ancestry and fork from an earlier design | draft | 2026-12-24 |
+| [PRD-0004](0004-record-what-to-avoid-in-a-taste-profile.md) | Record what to avoid in a taste profile | abandoned | 2026-12-24 |
+| [PRD-0005](0005-choose-how-widely-the-next-round-explores.md) | Choose how widely the next round explores | approved | 2026-12-24 |
+| [PRD-0006](0006-keep-a-survivor-across-rounds.md) | Keep a survivor across rounds | approved | 2026-12-24 |
+| [PRD-0007](0007-cull-a-round-from-the-keyboard.md) | Cull a round from the keyboard | approved | 2026-12-24 |
+| [PRD-0008](0008-compare-two-variants-at-the-same-scale.md) | Compare two variants at the same scale | approved | 2026-12-24 |
+| [PRD-0009](0009-choose-which-traits-to-inherit-and-vary.md) | Choose which traits to inherit and vary | approved | 2026-12-24 |
+| [PRD-0010](0010-trace-variant-ancestry.md) | Trace variant ancestry | approved | 2026-12-24 |
+| [PRD-0011](0011-finish-a-session-with-a-chosen-design.md) | Finish a session with a chosen design | approved | 2026-12-24 |

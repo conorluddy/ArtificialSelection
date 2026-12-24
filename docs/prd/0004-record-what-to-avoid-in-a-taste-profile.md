@@ -1,7 +1,7 @@
 ---
 id: PRD-0004
 title: Record what to avoid in a taste profile
-status: draft
+status: abandoned
 date: "2026-12-24"
 ---
 
@@ -13,7 +13,7 @@ date: "2026-12-24"
 
 A designer rejects a poster because the headline is illegible. They may love the gradient behind it. If the agent learns "avoid gradients" from that rejection, the next brief starts with a restriction the designer never chose. Equally, a designer who really does want to avoid gradients has to say so again in every session, because nothing carries from one session to the next: the session folder is the only state (ADR-0002), categories are per session (PRD-0003 left a shared list as a separate question), and the feedback rules stop a trait rated 1 or 2 from being carried forward only inside the session it was rated in.
 
-This document extends taste profiles, which have no PRD yet. It cannot be approved before one exists, and the first three open questions belong to that document.
+Abandoned on 2026-12-24. This document extends taste profiles, which have no PRD yet, and the first three open questions belong to that document. Its requirements are to be folded into the taste profile PRD when one is written.
 
 ## Goals
 

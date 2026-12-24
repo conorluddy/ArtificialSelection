@@ -1,7 +1,7 @@
 ---
 id: PRD-0007
 title: Cull a round from the keyboard
-status: draft
+status: approved
 date: "2026-12-24"
 ---
 
@@ -21,46 +21,51 @@ A designer looking through fifty alternatives usually knows at a glance which on
 
 ## Non-goals
 
+- Rating a whole design. Stars stay on regions, where they say what was liked.
 - Deleting rejected files.
-- Choosing the final design (PRD-0006) or comparing two (PRD-0008).
-- Turning a rejection into a lasting preference (PRD-0004).
+- Choosing the final design (PRD-0011) or comparing two (PRD-0008).
+- Turning a rejection into a lasting preference.
 
 ## Open questions
 
-- **Where a whole-design decision is stored.** A judgment must belong to a region today, so this is a new kind of record and a contract change (ADR-0002, ADR-0003). Options: inside the round's `judgments.json`; or a file of its own in the round folder. This needs an ADR and a contract version.
-- **A flag, a rating, or both.** Kept independent, a design can be rejected and hold five stars. Options: both, independent, as below; a flag only; or a rating only, with pick and reject read from it.
-- **Whether flagging moves on.** Options: the current variant stays until the person moves; or a flag advances to the next one.
-- **Whether the keys work while inspecting.** Options: on the sheet only; or P, X and the digits also apply to the design open in the inspect screen.
+None. Decided on 2026-12-24:
+
+- **A flag, a rating, or both.** A flag only: pick, reject or none.
+- **Whether flagging moves on.** No. The current variant stays until the person moves.
+- **Whether the keys work while inspecting.** Yes, P and X apply to the design open in the inspect screen.
+- **Where a flag is stored.** In the round's `judgments.json`, beside its regions and judgments, so it is saved, locked and sent with them. This changes the contract, so an ADR for this PRD records the shape and the contract version before code.
+- **Response time.** 100 ms on a round of 100 variants.
 
 ## Requirements
 
-1. While a round is `ready`, the contact sheet MUST let the person give each variant a flag (pick, reject or none) and a whole-design rating from 0 to 5, with the keys below and with labelled controls on each tile.
+1. While a round is `ready`, the contact sheet MUST let the person give each variant a flag (pick, reject or none) with the keys below and with labelled controls on each tile.
 
    | Key | Action |
    | --- | --- |
    | ← → ↑ ↓ | Move to the neighbouring visible variant |
    | P / X | Pick or reject the current variant; the same key again clears it |
-   | 1 to 5 / 0 | Set or clear the whole-design rating |
    | Enter or Space | Inspect the current variant |
    | M | Show marked variants only, as today |
 
 2. The contact sheet MUST show which variant is current and MUST show the list of keys.
 3. Setting a pick MUST clear a reject on the same variant, and the reverse.
-4. A flag and a whole-design rating MUST be set and cleared independently of each other [ASSUMPTION: confirm]. Setting either MUST NOT create or change a region or a judgment on a region.
-5. While a round is `judged`, the contact sheet MUST show its flags and ratings and MUST refuse changes to them (PRD-0001 requirement 7).
-6. The contact sheet MUST offer the filters All, Picked, Rejected, Unflagged and Marked, each with its count.
-7. When a change takes the current variant out of the filtered view, the current variant MUST become the next visible one, or the previous one at the end, and focus MUST go to the filter when none is left.
-8. Returning from the inspect screen MUST restore the filter, the scroll position and the current variant.
-9. The keys MUST be ignored while focus is in a text field or in a control with keys of its own, and when Ctrl, Alt or Meta is held.
-10. Flags and ratings MUST be saved as judgments are (PRD-0001 requirement 6): with no save action, with a failed save shown beside the variant it belongs to and a way to retry, and with sending refused until every decision is saved.
-11. `get_feedback` MUST return whole-design decisions apart from region judgments, each with its variant ID. A variant with no flag, no rating and no region MUST stay in `unjudged_variants`.
-12. The server's guidance MUST tell the agent that a reject means not to continue that design as a whole, that a pick means it is worth continuing, and that a judgment on a region of either still applies to that region.
-13. On a round of 100 variants, moving to another variant or setting a flag MUST show on the sheet within 100 ms [ASSUMPTION: confirm].
-14. The project site, which has no server, MUST keep working: flags and ratings stay in the tab.
+4. Setting or clearing a flag MUST NOT move the current variant.
+5. Setting or clearing a flag MUST NOT create or change a region or a judgment on a region.
+6. While a round is `ready`, the inspect screen MUST let the person flag the design it shows, with P and X and with labelled controls.
+7. While a round is `judged`, the contact sheet and the inspect screen MUST show its flags and MUST refuse changes to them (PRD-0001 requirement 7).
+8. The contact sheet MUST offer the filters All, Picked, Rejected, Unflagged and Marked, each with its count.
+9. When a change takes the current variant out of the filtered view, the current variant MUST become the next visible one, or the previous one at the end, and focus MUST go to the filter when none is left.
+10. Returning from the inspect screen MUST restore the filter, the scroll position and the current variant.
+11. The keys MUST be ignored while focus is in a text field or in a control with keys of its own, and when Ctrl, Alt or Meta is held.
+12. Flags MUST be saved as judgments are (PRD-0001 requirement 6): with no save action, with a failed save shown beside the variant it belongs to and a way to retry, and with sending refused until every flag is saved.
+13. `get_feedback` MUST return the round's flags apart from its region judgments, each with its variant ID. A variant with no flag and no region MUST stay in `unjudged_variants`.
+14. The server's guidance MUST tell the agent that a reject means not to continue that design as a whole, that a pick means it is worth continuing, and that a judgment on a region of either still applies to that region.
+15. On a round of 100 variants, moving to another variant or setting a flag MUST show on the sheet within 100 ms.
+16. The project site, which has no server, MUST keep working: flags stay in the tab.
 
 ## Success criteria
 
-- Go through a fifty-variant fixture with the keyboard alone, filter to picks, inspect one and return to it. Reload the page: the same flags and ratings are there.
+- Go through a fifty-variant fixture with the keyboard alone, filter to picks, inspect one, reject it there and return to the sheet. Reload the page: the same flags are there.
 - Reject a variant that has a region rated 5 for typography. The agent receives the reject for the design and the 5 for the region, each with its scope.
-- Type "PX15" into a note. No flag or rating changes.
-- Make a save fail while moving quickly through the sheet, retry and send. Each decision is on the variant it was made for, once.
+- Type "PX" into a note. No flag changes.
+- Make a save fail while moving quickly through the sheet, retry and send. Each flag is on the variant it was made for, once.
