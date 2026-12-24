@@ -7,17 +7,19 @@
 //   references/references.json       ReferenceManifest, plus the copied files it lists
 //   rounds/<NN>/round.json           RoundRecord
 //   rounds/<NN>/variants/<id>.json   VariantRecord, beside its image
-//   rounds/<NN>/judgments.json       JudgmentsRecord (written by the review page; locked once judged)
+//   rounds/<NN>/judgments.json       JudgmentsRecord: regions, judgments on them and flags on whole variants
+//                                    (written by the review page; locked once judged)
 //   rounds/<NN>/crops/<name>.png     a crop of each marked region; derived, not a record, safe to delete
 //
 // Field names are snake_case. Timestamps are ISO 8601 strings. The record shapes are in records.ts; this file
 // holds only constants, so the review page can import it without the schema library.
 
 /**
- * 1.1.0 added categories.json. 1.2.0 added next_direction to a judged round. Any 1.x folder is read: one without
- * categories.json has the default categories, and a judged round without next_direction has no direction.
+ * 1.1.0 added categories.json. 1.2.0 added next_direction to a judged round. 1.3.0 added flags to judgments.json.
+ * Any 1.x folder is read: one without categories.json has the default categories, a judged round without
+ * next_direction has no direction, and a judgments.json without flags has none.
  */
-export const SESSION_SCHEMA_VERSION = "1.2.0";
+export const SESSION_SCHEMA_VERSION = "1.3.0";
 export const DEFAULT_MAX_VARIANTS = 12;
 
 export const SESSION_PATHS = {
@@ -69,6 +71,10 @@ export const DEFAULT_CATEGORIES: readonly { id: string; name: string; guidance: 
     guidance: "Look at the overall mood and whether it matches the direction in the brief.",
   },
 ];
+
+/** What the person can say about a whole variant: worth continuing, or not to be continued. No entry means neither. */
+export const VARIANT_FLAGS = ["pick", "reject"] as const;
+export type VariantFlag = (typeof VARIANT_FLAGS)[number];
 
 export const ROUND_DIRECTION_IDS = ["wild", "explore", "refine", "polish"] as const;
 export type RoundDirection = (typeof ROUND_DIRECTION_IDS)[number];

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { CanvasSize, RegionRect } from "../../domain/studio.types";
+import type { CanvasSize, RegionRect, VariantFlag } from "../../domain/studio.types";
 import type { RegionDraft } from "./InspectCanvas";
 import { defaultRegionRect, type NudgeDirection, nudgeRect } from "./regionGeometry";
 
@@ -16,6 +16,8 @@ export interface InspectKeyboardOptions {
   onClosePopover: () => void;
   onPrevious: () => void;
   onNext: () => void;
+  /** P or X on a round that can take marks: the same key again clears the flag. */
+  onFlag: (flag: VariantFlag) => void;
 }
 
 // === PUBLIC API ===
@@ -26,7 +28,7 @@ export const NUDGE_STEP_PX = 10;
 /**
  * The keyboard path. On a round that can take marks, R places a region; while one is placed the arrows move it,
  * Shift+arrows resize it, Enter saves and Escape cancels. With none placed the arrows go to the previous and next
- * variant. Keys typed into fields are left alone.
+ * variant, and P and X pick or reject the design. Keys typed into fields are left alone.
  */
 export function useInspectKeyboard(options: InspectKeyboardOptions): void {
   const latest = useRef(options);
@@ -35,6 +37,10 @@ export function useInspectKeyboard(options: InspectKeyboardOptions): void {
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || isTypingTarget(event.target)) {
+        return;
+      }
+      // Alt belongs to the one-pixel nudge of a placed region; with nothing placed it is not ours.
+      if (event.altKey && latest.current.draft.kind !== "placed") {
         return;
       }
       if (handleKey(event, latest.current)) {
@@ -54,6 +60,8 @@ const ARROW_DIRECTIONS: Readonly<Record<string, NudgeDirection>> = {
   ArrowUp: "up",
   ArrowDown: "down",
 };
+
+const FLAG_KEYS: Readonly<Record<string, VariantFlag>> = { p: "pick", x: "reject" };
 
 /** Returns whether the key was used. */
 function handleKey(event: KeyboardEvent, options: InspectKeyboardOptions): boolean {
@@ -105,6 +113,11 @@ function handleBrowsingKey(event: KeyboardEvent, options: InspectKeyboardOptions
   }
   if (event.key === "ArrowRight") {
     options.onNext();
+    return true;
+  }
+  const flag = FLAG_KEYS[event.key.toLowerCase()];
+  if (flag && options.isMarking) {
+    options.onFlag(flag);
     return true;
   }
   return false;

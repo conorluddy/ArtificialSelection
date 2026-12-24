@@ -1,7 +1,7 @@
 ---
 id: PRD-0007
 title: Cull a round from the keyboard
-status: approved
+status: shipped
 date: "2026-12-24"
 ---
 

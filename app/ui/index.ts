@@ -38,4 +38,4 @@ export type { TagProps, TagVariant } from "./Tag/Tag.types";
 export { Textarea } from "./Textarea/Textarea";
 export type { TextareaProps } from "./Textarea/Textarea.types";
 export { VariantTile } from "./VariantTile/VariantTile";
-export type { VariantState, VariantTileProps } from "./VariantTile/VariantTile.types";
+export type { VariantState, VariantTileFlag, VariantTileProps } from "./VariantTile/VariantTile.types";

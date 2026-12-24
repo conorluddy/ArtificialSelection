@@ -44,6 +44,13 @@
         border-color: var(--sel-bone);
         color: var(--sel-bone-hover);
       }
+
+      /* A toggle that is on, e.g. Pick, Reject or Hide overlays. It stays readable when disabled. */
+      &[aria-pressed="true"] {
+        border-color: var(--sel-bone);
+        background: var(--sel-bone);
+        color: var(--sel-text-on-bone);
+      }
     }
 
     &[data-variant="glass"] {
@@ -118,6 +125,13 @@
       box-shadow: none;
       color: var(--sel-text-disabled);
       cursor: not-allowed;
+    }
+
+    /* A locked toggle still shows that it is on. */
+    &:disabled[aria-pressed="true"] {
+      border-color: var(--sel-line-strong);
+      background: var(--sel-fill-selected);
+      color: var(--sel-text-secondary);
     }
   }
 }

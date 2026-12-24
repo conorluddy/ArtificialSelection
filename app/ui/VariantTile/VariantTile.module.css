@@ -87,4 +87,74 @@
   .marks {
     color: var(--sel-text-primary);
   }
+
+  .variantTile[data-flag="reject"] .art {
+    opacity: 0.3;
+  }
+
+  .variantTile[data-flag="pick"] .frame {
+    background: var(--sel-fill-selected);
+  }
+
+  .footer {
+    align-items: center;
+    gap: var(--sel-space-4);
+  }
+
+  .flags {
+    display: flex;
+    gap: var(--sel-space-2);
+    margin-inline-end: auto;
+  }
+
+  .flagControl {
+    min-inline-size: 18px;
+    padding: 1px 4px;
+    border: 1px solid var(--sel-line-strong);
+    border-radius: var(--sel-radius-control);
+    background: transparent;
+    color: var(--sel-text-tertiary);
+    font: inherit;
+    letter-spacing: 0;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      border-color: var(--sel-line-hover);
+    }
+
+    &[aria-pressed="true"] {
+      border-color: var(--sel-bone);
+      background: var(--sel-bone);
+      color: var(--sel-text-on-bone);
+    }
+
+    &:disabled {
+      cursor: default;
+    }
+
+    &:disabled:not([aria-pressed="true"]) {
+      visibility: hidden;
+    }
+  }
+
+  .flagFault {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--sel-text-primary);
+    font-family: var(--font-sel-mono);
+    font-size: var(--sel-font-size-label);
+    letter-spacing: var(--sel-tracking-coordinate);
+  }
+
+  .flagRetry {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+  }
 }

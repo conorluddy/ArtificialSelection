@@ -7,6 +7,7 @@ import type {
   RegionRect,
   Round,
   Variant,
+  VariantFlag,
   Workspace,
 } from "../domain/studio.types";
 import type { SentRound } from "./sessionClient";
@@ -16,7 +17,7 @@ import type { SentRound } from "./sessionClient";
 
 // === OBSERVABLE SIDE EFFECTS ===
 
-export type RecordKind = "workspace" | "round" | "region" | "judgment" | "category";
+export type RecordKind = "workspace" | "round" | "region" | "judgment" | "flag" | "category";
 
 export interface Change {
   action: "created" | "updated" | "deleted";
@@ -71,6 +72,11 @@ export interface StudioRepository {
   listVariants(roundId: RoundId): Promise<Result<readonly Variant[]>>;
   /** Sends a ready round to the agent with an optional note and direction. Its judgments lock. */
   judgeRound(id: RoundId, sent: SentRound): Promise<Result<Mutation<Round>>>;
+
+  /** Picks or rejects a variant of a ready round, or clears its flag with null. Touches no region and no judgment. */
+  setFlag(variantId: VariantId, flag: VariantFlag | null): Promise<Result<Mutation<VariantFlag | null>>>;
+  /** The flags on a round's variants; a variant that is not in the map has none. */
+  listFlags(roundId: RoundId): Promise<Result<ReadonlyMap<VariantId, VariantFlag>>>;
 
   /** Creates or edits a region on a ready round; a new one gets the next session-wide number. */
   saveRegion(input: NewRegion): Promise<Result<Mutation<Region>>>;

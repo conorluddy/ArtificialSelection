@@ -477,3 +477,10 @@
     display: none;
   }
 }
+
+.flagFault {
+  font-family: var(--font-sel-mono);
+  font-size: var(--sel-font-size-label);
+  letter-spacing: var(--sel-tracking-label);
+  color: var(--sel-text-primary);
+}

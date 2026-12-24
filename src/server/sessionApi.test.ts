@@ -186,6 +186,33 @@ describe("judgments and judge endpoints", () => {
     expect(readFileSync(judgmentsPath("02"), "utf8")).toBe(before);
   });
 
+  test("PUT stores flags on whole variants, and refuses one on a variant the round does not have", async () => {
+    const flags = [
+      { variant_id: "v01", flag: "reject" },
+      { variant_id: "v02", flag: "pick" },
+    ];
+    const saved = await put("02", { ...readJudgments("02"), flags });
+    expect(saved.status).toBe(200);
+    expect(readJudgments("02")).toMatchObject({ flags, regions: [], judgments: [] });
+
+    const before = readFileSync(judgmentsPath("02"), "utf8");
+    const ghost = await put("02", { ...readJudgments("02"), flags: [{ variant_id: "v09", flag: "pick" }] });
+    expect(ghost.status).toBe(422);
+    expect((await ghost.json()).error.code).toBe("STUDIO_JUDGMENTS_REFERENCE");
+    const twice = await put("02", {
+      ...readJudgments("02"),
+      flags: [
+        { variant_id: "v01", flag: "pick" },
+        { variant_id: "v01", flag: "reject" },
+      ],
+    });
+    expect(twice.status).toBe(422);
+    expect(
+      (await put("02", { ...readJudgments("02"), flags: [{ variant_id: "v01", flag: "none" }] })).status,
+    ).toBe(400);
+    expect(readFileSync(judgmentsPath("02"), "utf8")).toBe(before);
+  });
+
   test("PUT stores valid judgments, then judge locks the round", async () => {
     const judgment = {
       id: "j1",
@@ -222,9 +249,16 @@ describe("judgments and judge endpoints", () => {
     });
     expect(readJudgments("02").locked).toBe(true);
     expect(JSON.parse(readFileSync(roundPath, "utf8"))).toMatchObject({
-      schema_version: "1.2.0",
+      schema_version: "1.3.0",
       next_direction: "refine",
     });
+
+    // The flags set earlier were sent with the round, and are locked with it.
+    expect(readJudgments("02").flags).toEqual([
+      { variant_id: "v01", flag: "reject" },
+      { variant_id: "v02", flag: "pick" },
+    ]);
+    expect((await put("02", { ...readJudgments("02"), locked: false, flags: [] })).status).toBe(409);
 
     // The direction locks with the judgments: a second send cannot change it.
     expect((await judge(JSON.stringify({ direction: "wild" }))).status).toBe(409);

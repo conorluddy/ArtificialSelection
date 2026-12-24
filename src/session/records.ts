@@ -3,6 +3,7 @@ import {
   ROUND_DIRECTION_IDS,
   SAFE_FILE_NAME_PATTERN,
   SESSION_ID_PATTERN,
+  VARIANT_FLAGS,
   VARIANT_ID_PATTERN,
   VARIANT_IMAGE_PATTERN,
 } from "./contract.js";
@@ -242,6 +243,12 @@ export const judgmentRecordSchema = z.strictObject({
   updated_at: timestamp,
 });
 
+/** The person's verdict on a whole variant. It needs no region; a variant has at most one. */
+export const flagRecordSchema = z.strictObject({
+  variant_id: z.string().min(1),
+  flag: z.enum(VARIANT_FLAGS),
+});
+
 export const judgmentsRecordSchema = z.strictObject({
   schema_version: schemaVersion,
   round: z.int().min(1),
@@ -249,6 +256,8 @@ export const judgmentsRecordSchema = z.strictObject({
   locked: z.boolean(),
   regions: z.array(regionRecordSchema),
   judgments: z.array(judgmentRecordSchema),
+  /** Absent in a file written before 1.3.0, which means no flags. */
+  flags: z.array(flagRecordSchema).optional(),
 });
 
 // === TYPES ===
@@ -271,4 +280,6 @@ export type VariantInput = z.infer<typeof variantInputSchema>;
 export type SessionRating = z.infer<typeof ratingSchema>;
 export type RegionRecord = z.infer<typeof regionRecordSchema>;
 export type JudgmentRecord = z.infer<typeof judgmentRecordSchema>;
+export type FlagRecord = z.infer<typeof flagRecordSchema>;
+export type { VariantFlag } from "./contract.js";
 export type JudgmentsRecord = z.infer<typeof judgmentsRecordSchema>;

@@ -9,7 +9,7 @@
 | [PRD-0004](0004-record-what-to-avoid-in-a-taste-profile.md) | Record what to avoid in a taste profile | abandoned | 2026-12-24 |
 | [PRD-0005](0005-choose-how-widely-the-next-round-explores.md) | Choose how widely the next round explores | shipped | 2026-12-24 |
 | [PRD-0006](0006-keep-a-survivor-across-rounds.md) | Keep a survivor across rounds | approved | 2026-12-24 |
-| [PRD-0007](0007-cull-a-round-from-the-keyboard.md) | Cull a round from the keyboard | approved | 2026-12-24 |
+| [PRD-0007](0007-cull-a-round-from-the-keyboard.md) | Cull a round from the keyboard | shipped | 2026-12-24 |
 | [PRD-0008](0008-compare-two-variants-at-the-same-scale.md) | Compare two variants at the same scale | approved | 2026-12-24 |
 | [PRD-0009](0009-choose-which-traits-to-inherit-and-vary.md) | Choose which traits to inherit and vary | approved | 2026-12-24 |
 | [PRD-0010](0010-trace-variant-ancestry.md) | Trace variant ancestry | approved | 2026-12-24 |

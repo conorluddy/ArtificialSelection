@@ -1,6 +1,6 @@
 import type { RoundId, VariantId, WorkspaceId } from "../../domain/ids";
 import { fail, type Result, succeed } from "../../domain/result";
-import type { Region, Round, Variant, Workspace } from "../../domain/studio.types";
+import type { Region, Round, Variant, VariantFlag, Workspace } from "../../domain/studio.types";
 import type { StudioRepository } from "../../session/repository.types";
 
 // === TYPES ===
@@ -17,6 +17,8 @@ export interface SheetData {
   /** Workspace-wide: the top bar counts every region, the tiles count their own. */
   regionCount: number;
   markCountByVariant: ReadonlyMap<VariantId, number>;
+  /** A variant that is not in the map has no flag. */
+  flagByVariant: ReadonlyMap<VariantId, VariantFlag>;
 }
 
 // === PUBLIC API ===
@@ -27,11 +29,12 @@ export async function loadSheetData(
   workspaceId: WorkspaceId,
   roundId: RoundId,
 ): Promise<Result<SheetData>> {
-  const [workspace, rounds, variants, regions] = await Promise.all([
+  const [workspace, rounds, variants, regions, flags] = await Promise.all([
     repository.getWorkspace(workspaceId),
     repository.listRounds(workspaceId),
     repository.listVariants(roundId),
     repository.listRegions({ workspaceId }),
+    repository.listFlags(roundId),
   ]);
   if (!workspace.ok) {
     return workspace;
@@ -48,6 +51,9 @@ export async function loadSheetData(
   }
   if (!regions.ok) {
     return regions;
+  }
+  if (!flags.ok) {
+    return flags;
   }
   const { parent } = round;
   const parentRound =
@@ -66,6 +72,7 @@ export async function loadSheetData(
     variants: [...variants.value].sort((first, second) => first.number - second.number),
     regionCount: regions.value.length,
     markCountByVariant: countRegionsByVariant(regions.value),
+    flagByVariant: flags.value,
   });
 }
 

@@ -337,6 +337,32 @@ function judgmentIssues(loaded: LoadedRound): SessionIssue[] {
       );
     }
   });
+  const flaggedVariantIds = new Set<string>();
+  (judgments.flags ?? []).forEach((flag, index) => {
+    if (flaggedVariantIds.has(flag.variant_id)) {
+      issues.push(
+        issue(
+          "STUDIO_JUDGMENTS_DUPLICATE",
+          `Variant "${flag.variant_id}" has more than one flag.`,
+          file,
+          `/flags/${index}/variant_id`,
+          "Keep one flag per variant: pick or reject.",
+        ),
+      );
+    }
+    flaggedVariantIds.add(flag.variant_id);
+    if (!variantIds.has(flag.variant_id)) {
+      issues.push(
+        issue(
+          "STUDIO_JUDGMENTS_REFERENCE",
+          `A flag is on variant "${flag.variant_id}", which is not in this round.`,
+          file,
+          `/flags/${index}/variant_id`,
+          "Point the flag at a variant in this round's variants/, or remove it.",
+        ),
+      );
+    }
+  });
   return issues;
 }
 
