@@ -62,7 +62,7 @@ The review page prefers port 5274 (`--port` or `ARTIFICIAL_SELECTION_PORT` to ch
 | `start_round` | Opens the next round. Returns the folder for its images, the person's categories with their guidance, and `previous_direction`: how widely the person asked this round to explore. Refused until the last round is judged. |
 | `add_variant` | Registers one rendered image: checks it is a PNG, JPEG or WebP at the canvas size, copies it in if needed, and writes its record. |
 | `ready_round` | Validates the round and hands it to the person, with a summary of what changed and why. |
-| `get_feedback` | Returns the person's judgments, a crop of each region they marked, `next_direction` (Wild, Explore, Refine, Polish or none, chosen when they sent the round) and the rules for acting on them; or `pending`. |
+| `get_feedback` | Returns the person's judgments, a crop of each region they marked, `flags` (the whole designs they picked or rejected), `next_direction` (Wild, Explore, Refine, Polish or none, chosen when they sent the round) and the rules for acting on them; or `pending`. |
 | `list_sessions` | Sessions under the root with their latest round and status. |
 
 Errors are `{ code, message, retryable }`, and the message says what to do next.
@@ -80,11 +80,11 @@ All state is plain files that can be committed. Nothing lives only in memory.
   references/references.json       the copied reference files, with role, sha256 and the person's note
   rounds/<NN>/round.json           rendering → ready → judged, never backwards; the agent's summary
   rounds/<NN>/variants/<id>.json   how a variant was made and which judgments it responds to, beside its image
-  rounds/<NN>/judgments.json       the person's regions, ratings and notes; locked once the round is sent
+  rounds/<NN>/judgments.json       the person's regions, ratings, notes and pick/reject flags; locked once the round is sent
   rounds/<NN>/crops/<name>.png     a crop of each marked region, made by get_feedback; safe to delete
 ```
 
-Every write validates the whole session afterwards and restores the files if it broke a rule. A damaged folder is reported with the file, the place in it and a suggested fix, on the review page and from the tools. The record shapes are Zod schemas in `src/session/records.ts`; the rules that span files are in `src/session/sessionCheck.ts`. This is contract version 1.2.0. 1.1.0 added `categories.json` (ADR-0006) and 1.2.0 added `next_direction` to a judged `round.json` (ADR-0008): how widely the person asked the next round to explore, or `null`. A 1.0.0 or 1.1.0 folder opens unchanged, and a judged round without the field has no direction. It makes no promise of reading session folders from the harness it came from.
+Every write validates the whole session afterwards and restores the files if it broke a rule. A damaged folder is reported with the file, the place in it and a suggested fix, on the review page and from the tools. The record shapes are Zod schemas in `src/session/records.ts`; the rules that span files are in `src/session/sessionCheck.ts`. This is contract version 1.3.0. 1.1.0 added `categories.json` (ADR-0006) and 1.2.0 added `next_direction` to a judged `round.json` (ADR-0008): how widely the person asked the next round to explore, or `null`. 1.3.0 added `flags` to `judgments.json` (ADR-0009): the person's pick or reject on a whole variant, made on the contact sheet with P and X. Any earlier 1.x folder opens unchanged: a judged round without `next_direction` has no direction, and a `judgments.json` without `flags` has none. It makes no promise of reading session folders from the harness it came from.
 
 `get_feedback` cuts a crop of each region the person marked, so the agent sees the detail instead of working it out from coordinates: the region plus a margin of a quarter of its longer side, at most 1,024 px, as `crops/m03-v01.png` for mark M-03 on variant `v01`. Crops are derived files, not records: delete them and the next `get_feedback` makes them again. A crop that cannot be made is listed with the reason and never holds back the judgments (ADR-0007).
 

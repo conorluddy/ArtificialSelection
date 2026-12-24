@@ -2,9 +2,9 @@ import { DEFAULT_CATEGORIES, DEFAULT_MAX_VARIANTS } from "@session/contract";
 import type { CategoriesRecord, JudgmentsRecord, ReferenceEntry, SessionBrief } from "@session/records";
 import { emptyJudgments, ensureJudgmentsEditable } from "@session/roundStatus";
 import type { SessionIssue } from "@session/session.types";
-import { asId, type WorkspaceId } from "../domain/ids";
+import { asId, type VariantId, type WorkspaceId } from "../domain/ids";
 import { fail, type Result, succeed } from "../domain/result";
-import type { Category, Judgment, Region, Workspace } from "../domain/studio.types";
+import type { Category, Judgment, Region, VariantFlag, Workspace } from "../domain/studio.types";
 import { withCategoriesFromJudgments } from "./categoryStore";
 import { createJudgmentSaves, type JudgmentSaves } from "./judgmentSaves";
 import type { Mutation, StudioRepository } from "./repository.types";
@@ -22,6 +22,7 @@ import {
   toRegion,
   toRound,
   toVariant,
+  variantIdOf,
 } from "./sessionMapping";
 
 // One open session: the server's documents held in memory, read through the StudioRepository contract.
@@ -307,6 +308,47 @@ export function createSessionRepository(options: SessionRepositoryOptions): Sess
             warnings: [],
           })
         : updated;
+    },
+
+    async setFlag(variantId, flag) {
+      const parsed = parseVariantId(variantId);
+      const round = parsed ? findRound(parsed.directory) : undefined;
+      if (!parsed || !round?.variants.some((variant) => variant.id === parsed.fileId)) {
+        return fail("not-found", `Variant ${variantId} is not in session ${sessionId}.`);
+      }
+      return editJudgments(round, (judgments) => {
+        const flags = judgments.flags ?? [];
+        const others = flags.filter((entry) => entry.variant_id !== parsed.fileId);
+        const hadFlag = others.length < flags.length;
+        return {
+          judgments: {
+            ...judgments,
+            flags: flag ? [...others, { variant_id: parsed.fileId, flag }] : others,
+          },
+          data: flag,
+          mutation: {
+            changes: [
+              { action: flag ? (hadFlag ? "updated" : "created") : "deleted", record: "flag", id: variantId },
+            ],
+            warnings: [],
+          },
+        };
+      });
+    },
+
+    async listFlags(roundId) {
+      const round = findRound(roundId);
+      if (!round) {
+        return fail("not-found", `Round ${roundId} is not in session ${sessionId}.`);
+      }
+      return succeed(
+        new Map<VariantId, VariantFlag>(
+          (judgmentsOf(round).flags ?? []).map((entry) => [
+            variantIdOf(round.directory, entry.variant_id),
+            entry.flag,
+          ]),
+        ),
+      );
     },
 
     async saveRegion(input) {

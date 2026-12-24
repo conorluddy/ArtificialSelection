@@ -2,7 +2,8 @@ import { Button, Kbd, Segmented } from "@ui";
 import { useRef, useState } from "react";
 import { createId, type RegionId } from "../../domain/ids";
 import type { StudioError } from "../../domain/result";
-import type { RegionRect, RoundStatus } from "../../domain/studio.types";
+import type { RegionRect, RoundStatus, VariantFlag } from "../../domain/studio.types";
+import { useFlagSaves } from "../../services/useFlagSaves";
 import { useStudioMutation } from "../../services/useStudioMutation";
 import type { DeletedRegion } from "../../session/repository.types";
 import { ScreenFrame } from "../../shell/ScreenFrame";
@@ -52,6 +53,11 @@ const ZOOM_OPTIONS = [
   { value: "actual", label: "100%" },
 ] as const;
 
+const FLAG_CONTROLS = [
+  { flag: "pick", label: "Pick", key: "P" },
+  { flag: "reject", label: "Reject", key: "X" },
+] as const;
+
 interface ViewingState {
   zoomMode: ZoomMode;
   setZoomMode(zoomMode: ZoomMode): void;
@@ -76,6 +82,8 @@ function InspectReady({
   const [selectedRegionId, setSelectedRegionId] = useState<RegionId | null>(null);
   const [removed, setRemoved] = useState<DeletedRegion | null>(null);
   const regionWrites = useStudioMutation();
+  const flagWrites = useStudioMutation();
+  const flagSaves = useFlagSaves();
   const viewportRef = useRef<HTMLDivElement>(null);
   const artboardRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -97,6 +105,12 @@ function InspectReady({
     if (target) {
       navigate({ ...route, variantId: target.id });
     }
+  };
+
+  /** The same flag again clears it; the other flag replaces it. No region or judgment is touched. */
+  const toggleFlag = (flag: VariantFlag) => {
+    flagSaves.track(variant.id);
+    void flagWrites.run((repository) => repository.setFlag(variant.id, data.flag === flag ? null : flag));
   };
 
   const saveDrawnRegion = async (rect: RegionRect) => {
@@ -145,6 +159,7 @@ function InspectReady({
     onClosePopover: closePopover,
     onPrevious: () => goToVariant(-1),
     onNext: () => goToVariant(1),
+    onFlag: toggleFlag,
   });
 
   const titleAdornment = (
@@ -162,6 +177,33 @@ function InspectReady({
       <Button variant="text" disabled={index >= variants.length - 1} onClick={() => goToVariant(1)}>
         Next ›
       </Button>
+      {round.status === "rendering"
+        ? null
+        : FLAG_CONTROLS.map((control) => (
+            <Button
+              key={control.flag}
+              variant="secondary"
+              aria-pressed={data.flag === control.flag}
+              aria-keyshortcuts={control.key}
+              disabled={!isMarkingActive}
+              onClick={() => toggleFlag(control.flag)}
+            >
+              {control.label}
+            </Button>
+          ))}
+      {flagSaves.failedVariantIds.has(variant.id) ? (
+        <span className={styles.flagFault} role="alert">
+          NOT SAVED{" "}
+          <Button variant="text" onClick={flagSaves.retry}>
+            Retry
+          </Button>
+        </span>
+      ) : null}
+      {flagWrites.state.status === "failed" ? (
+        <span className={styles.flagFault} role="alert">
+          Not flagged. {flagWrites.state.error.message}
+        </span>
+      ) : null}
       <Segmented
         aria-label="Zoom"
         isGlass
@@ -272,7 +314,7 @@ function MarkingTip() {
   return (
     <p className={styles.tip}>
       Drag a rectangle across any detail. <Kbd>R</Kbd> place <Kbd>←↑↓→</Kbd> move <Kbd>⇧</Kbd> resize{" "}
-      <Kbd>↵</Kbd> save <Kbd>ESC</Kbd> cancel
+      <Kbd>↵</Kbd> save <Kbd>ESC</Kbd> cancel <Kbd>P</Kbd> pick <Kbd>X</Kbd> reject
     </p>
   );
 }

@@ -1,6 +1,14 @@
 import { asId, type RoundId, type VariantId, type WorkspaceId } from "../../domain/ids";
 import { fail, type Result, succeed } from "../../domain/result";
-import type { Category, Judgment, Region, Round, Variant, Workspace } from "../../domain/studio.types";
+import type {
+  Category,
+  Judgment,
+  Region,
+  Round,
+  Variant,
+  VariantFlag,
+  Workspace,
+} from "../../domain/studio.types";
 import { type QueryState, useStudioQuery } from "../../services/useStudioQuery";
 import type { StudioRepository } from "../../session/repository.types";
 
@@ -12,6 +20,8 @@ export interface InspectData {
   /** In sheet order (variant number), for Prev and Next. */
   variants: readonly Variant[];
   variant: Variant;
+  /** The person's verdict on this whole design, or null for none. */
+  flag: VariantFlag | null;
   categories: readonly Category[];
   /** Regions on this variant, in label order. */
   regions: readonly Region[];
@@ -41,12 +51,13 @@ async function loadInspectData(
   roundId: string,
   variantId: string,
 ): Promise<Result<InspectData>> {
-  const [workspace, round, variants, categories, regions] = await Promise.all([
+  const [workspace, round, variants, categories, regions, flags] = await Promise.all([
     repository.getWorkspace(asId<WorkspaceId>(workspaceId)),
     repository.getRound(asId<RoundId>(roundId)),
     repository.listVariants(asId<RoundId>(roundId)),
     repository.listCategories(asId<WorkspaceId>(workspaceId)),
     repository.listRegions({ variantId: asId<VariantId>(variantId) }),
+    repository.listFlags(asId<RoundId>(roundId)),
   ]);
   if (!workspace.ok) {
     return workspace;
@@ -62,6 +73,9 @@ async function loadInspectData(
   }
   if (!regions.ok) {
     return regions;
+  }
+  if (!flags.ok) {
+    return flags;
   }
   const sortedVariants = [...variants.value].sort((a, b) => a.number - b.number);
   const variant = sortedVariants.find((candidate) => candidate.id === variantId);
@@ -83,6 +97,7 @@ async function loadInspectData(
     round: round.value,
     variants: sortedVariants,
     variant,
+    flag: flags.value.get(variant.id) ?? null,
     categories: categories.value,
     regions: [...regions.value].sort((a, b) => a.number - b.number),
     judgments: allJudgments,

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { DEFAULT_CATEGORIES, SESSION_SCHEMA_VERSION } from "./contract.js";
-import { categoriesRecordSchema, roundRecordSchema } from "./records.js";
+import { categoriesRecordSchema, judgmentsRecordSchema, roundRecordSchema } from "./records.js";
 
 const category = (id: string, name: string) => ({ id, name, guidance: "", archived: false });
 const list = (...categories: unknown[]) => ({ schema_version: SESSION_SCHEMA_VERSION, categories });
@@ -70,5 +70,35 @@ describe("a judged round's direction", () => {
     expect(roundRecordSchema.safeParse({ ...ready, status: "ready", next_direction: "wild" }).success).toBe(
       false,
     );
+  });
+});
+
+describe("flags on whole variants", () => {
+  const judgments = { schema_version: "1.2.0", round: 1, locked: false, regions: [], judgments: [] };
+
+  test("a judgments file written before 1.3.0, without flags, is still valid", () => {
+    const parsed = judgmentsRecordSchema.safeParse(judgments);
+    expect(parsed.success).toBe(true);
+    expect(parsed.data).not.toHaveProperty("flags");
+  });
+
+  test("an empty list, a pick and a reject are accepted", () => {
+    expect(judgmentsRecordSchema.safeParse({ ...judgments, flags: [] }).success).toBe(true);
+    const flags = [
+      { variant_id: "v01", flag: "pick" },
+      { variant_id: "v02", flag: "reject" },
+    ];
+    expect(judgmentsRecordSchema.safeParse({ ...judgments, flags }).success).toBe(true);
+  });
+
+  test("a stored 'none', another word and an extra field are refused", () => {
+    for (const flag of [
+      { variant_id: "v01", flag: "none" },
+      { variant_id: "v01", flag: "maybe" },
+    ]) {
+      expect(judgmentsRecordSchema.safeParse({ ...judgments, flags: [flag] }).success).toBe(false);
+    }
+    const noted = { variant_id: "v01", flag: "pick", note: "Why" };
+    expect(judgmentsRecordSchema.safeParse({ ...judgments, flags: [noted] }).success).toBe(false);
   });
 });

@@ -34,7 +34,7 @@ export const TOOL_DESCRIPTIONS = {
   ready_round:
     "Finish the round and hand it to the person. Call it once every variant is added and you have looked at each at full size. summary says what changed since the last round, why, and why this many variants; the person reads it. Validates the whole round; if it reports problems, fix them and call it again.",
   get_feedback:
-    "Read the person's judgments on the latest round. Call it after ready_round and after telling the person the review URL. Waits up to wait_seconds for them to press Send to agent, then returns either their judgments with a crop of each marked region, next_direction (how widely they asked the next round to explore, or null) and how to act on them, or status `pending`. Pending is normal: call again, or stop and wait for the person to say they have sent it.",
+    "Read the person's judgments on the latest round. Call it after ready_round and after telling the person the review URL. Waits up to wait_seconds for them to press Send to agent, then returns either their judgments with a crop of each marked region, flags (the whole designs they picked or rejected), next_direction (how widely they asked the next round to explore, or null) and how to act on them, or status `pending`. Pending is normal: call again, or stop and wait for the person to say they have sent it.",
   list_sessions:
     "List the design sessions under this server's root, newest first, with each one's latest round and its status. Use it when the person refers to an earlier session, or to find a name to reopen.",
 } as const;
@@ -79,6 +79,8 @@ export function feedbackGuidance(input: {
 - Act on every note, whether or not its judgment carries a rating. A note says what the person wants changed or kept in that region: do it, and cite the judgment's id in that variant's responds_to. Rated 0 means a note with no rating, not a judgment to pass over.
 - Rated 4 or 5: keep that choice (layout, type, palette) and vary one thing around it. Cite the judgment's id in that variant's responds_to.
 - Rated 1 or 2: change what the note or category names, and do not carry that trait forward. Cite the id.
+- flags lists the whole designs the person picked or rejected, by variant_id. reject: do not continue that design as a whole. pick: it is worth continuing. A judgment on a region of either still applies to that region, so a rejected design can hold a detail to keep and a picked one a detail to fix.
+- A variant in unjudged_variants has no flag and no mark. The person said nothing about it, which is not a rejection.
 - Rated 3 with no note, or not judged at all: no steer either way; ${unsteered}
 - Look before you act. crops gives, for each region, the path of an image of what the person marked, with some of its surroundings. Open the crop for a judgment's region before changing anything, so you change the detail they meant. A region listed in crops_missing has no crop, and says why: open that variant's image at the region's rect instead.
 - A judgment belongs to its region. Change that part (the headline, the logo, the background) and leave the rest of that variant's approach alone. A category carries guidance; follow it.

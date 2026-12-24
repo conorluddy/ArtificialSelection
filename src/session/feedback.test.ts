@@ -68,6 +68,27 @@ describe("reading feedback", () => {
     });
   });
 
+  test("flags come back apart from the region judgments, and a file without them has none", () => {
+    const { root, session } = rootWithDemoSession();
+    judgeRoundTwo(session, null);
+    expect(readFeedback(contextFor(root), "demo")).toMatchObject({ ok: true, value: { flags: [] } });
+
+    const judgmentsPath = join(session, "rounds/02/judgments.json");
+    const flags = [
+      { variant_id: "v01", flag: "reject" },
+      { variant_id: "v02", flag: "pick" },
+    ];
+    writeFileSync(
+      judgmentsPath,
+      JSON.stringify({ ...JSON.parse(readFileSync(judgmentsPath, "utf8")), flags }),
+    );
+    const feedback = readFeedback(contextFor(root), "demo");
+    expect(feedback).toMatchObject({ ok: true, value: { flags } });
+    expect(
+      feedback.ok && feedback.value.status === "judged" ? feedback.value.judgments : {},
+    ).not.toHaveProperty("flags");
+  });
+
   test("a ready round is pending, which is an answer and not an error", () => {
     const { root } = rootWithDemoSession();
     expect(readFeedback(contextFor(root), "demo")).toEqual({

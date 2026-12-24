@@ -306,7 +306,9 @@ async function describeFeedback(
   );
   const variants = readVariantRecords(join(roundDirectory, SESSION_PATHS.variants));
   const marked = new Set(feedback.judgments.regions.map((region) => region.variant_id));
-  const unjudged = variants.map((variant) => variant.id).filter((id) => !marked.has(id));
+  const flagged = new Set(feedback.flags.map((flag) => flag.variant_id));
+  // Neither marked nor flagged: the person said nothing about it, which is not a rejection.
+  const unjudged = variants.map((variant) => variant.id).filter((id) => !marked.has(id) && !flagged.has(id));
   const { crops, missing } = await cropsFor(roundDirectory, feedback, variants);
   return {
     data: { ...feedback, unjudged_variants: unjudged, crops, crops_missing: missing },

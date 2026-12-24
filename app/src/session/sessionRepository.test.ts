@@ -72,6 +72,61 @@ describe("session repository", () => {
     ]);
   });
 
+  test("a flag is set, replaced and cleared on a ready round without touching a region or a judgment", async () => {
+    const { services, client } = await openDemoServices();
+    const { repository } = services;
+    const roundTwo = asId<RoundId>("02");
+    const first = asId<VariantId>("02-v01");
+    const second = asId<VariantId>("02-v02");
+    expect(unwrap(await repository.listFlags(roundTwo)).size).toBe(0);
+
+    expect(unwrap(await repository.setFlag(first, "pick")).changes).toEqual([
+      { action: "created", record: "flag", id: first },
+    ]);
+    unwrap(await repository.setFlag(second, "reject"));
+    // A pick on a rejected variant replaces the reject: one flag per variant.
+    expect(unwrap(await repository.setFlag(second, "pick")).changes).toEqual([
+      { action: "updated", record: "flag", id: second },
+    ]);
+    expect([...unwrap(await repository.listFlags(roundTwo))]).toEqual([
+      [first, "pick"],
+      [second, "pick"],
+    ]);
+    expect(unwrap(await repository.setFlag(first, null)).changes).toEqual([
+      { action: "deleted", record: "flag", id: first },
+    ]);
+
+    unwrap(await repository.saves.flush());
+    expect(client.putLog.at(-1)?.judgments).toMatchObject({
+      flags: [{ variant_id: "v02", flag: "pick" }],
+      regions: [],
+      judgments: [],
+    });
+  });
+
+  test("a judged round shows no change of flag, and an unknown variant is not found", async () => {
+    const { services } = await openDemoServices();
+    const locked = await services.repository.setFlag(asId<VariantId>("01-v01"), "reject");
+    expect(locked.ok ? null : locked.error.code).toBe("locked");
+    const missing = await services.repository.setFlag(asId<VariantId>("02-v09"), "pick");
+    expect(missing.ok ? null : missing.error.code).toBe("not-found");
+  });
+
+  test("sending is refused while a flag is not saved, and the flag is sent once the save goes through", async () => {
+    const { services, client } = await openDemoServices();
+    const { repository } = services;
+    client.failWritesWith = "Disk full";
+    unwrap(await repository.setFlag(asId<VariantId>("02-v01"), "reject"));
+    const refused = await repository.judgeRound(asId<RoundId>("02"), { personNote: null, direction: null });
+    expect(refused.ok).toBe(false);
+    client.failWritesWith = null;
+    unwrap(await repository.judgeRound(asId<RoundId>("02"), { personNote: null, direction: null }));
+    expect(client.sessions.get(DEMO_SESSION_ID)?.rounds[1]?.judgments).toMatchObject({
+      locked: true,
+      flags: [{ variant_id: "v01", flag: "reject" }],
+    });
+  });
+
   test("a judged round refuses new marks", async () => {
     const { services } = await openDemoServices();
     const result = await services.repository.saveRegion({
@@ -230,7 +285,7 @@ describe("the session's categories", () => {
     const { services, client } = await openDemoServices();
     unwrap(await services.repository.saveCategory(newCategory));
     expect(storedIn(client)?.categories.map((category) => category.id)).toEqual([...DEFAULT_IDS, "pop"]);
-    expect(storedIn(client)?.schema_version).toBe("1.2.0");
+    expect(storedIn(client)?.schema_version).toBe("1.3.0");
     const order = ["pop", ...DEFAULT_IDS].map((id) => asId<CategoryId>(id));
     unwrap(await services.repository.updateWorkspace(DEMO_SESSION_ID, { categoryOrder: order }));
     expect(storedIn(client)?.categories.map((category) => category.id)).toEqual(order);

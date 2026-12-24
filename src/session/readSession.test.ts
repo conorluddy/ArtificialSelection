@@ -288,6 +288,25 @@ describe("session validation", () => {
         }),
     ],
     [
+      "STUDIO_JUDGMENTS_REFERENCE",
+      "a flag on a variant not in the round",
+      (s) =>
+        editJson(join(s, "rounds/01/judgments.json"), (d) => {
+          d.flags = [{ variant_id: "v09", flag: "reject" }];
+        }),
+    ],
+    [
+      "STUDIO_JUDGMENTS_DUPLICATE",
+      "two flags on one variant",
+      (s) =>
+        editJson(join(s, "rounds/01/judgments.json"), (d) => {
+          d.flags = [
+            { variant_id: "v01", flag: "pick" },
+            { variant_id: "v01", flag: "reject" },
+          ];
+        }),
+    ],
+    [
       "STUDIO_JUDGMENTS_DUPLICATE",
       "a duplicated judgment ID",
       (s) =>

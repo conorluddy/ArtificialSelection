@@ -210,7 +210,7 @@ test("an agent and a person take a session through two rounds", async ({ page, b
         schema_version: string;
         categories: { name: string }[];
       };
-      expect(stored.schema_version).toBe("1.2.0");
+      expect(stored.schema_version).toBe("1.3.0");
       expect(stored.categories.map((category) => category.name)).toEqual(editedOrder);
     });
 

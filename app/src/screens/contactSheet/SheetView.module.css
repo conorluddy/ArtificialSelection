@@ -71,6 +71,12 @@
   }
 }
 
+.fault {
+  margin: 0;
+  color: var(--sel-text-primary);
+  font-size: var(--sel-font-size-ui);
+}
+
 .empty {
   margin: 64px auto;
   max-width: 360px;

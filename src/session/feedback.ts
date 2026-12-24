@@ -1,7 +1,12 @@
 import { watch } from "node:fs";
 import { join } from "node:path";
 import { SESSION_PATHS } from "./contract.js";
-import { type JudgmentsRecord, judgmentsRecordSchema, type RoundDirection } from "./records.js";
+import {
+  type FlagRecord,
+  type JudgmentsRecord,
+  judgmentsRecordSchema,
+  type RoundDirection,
+} from "./records.js";
 import { fail, ok, type Result } from "./result.js";
 import { readJson } from "./sessionFiles.js";
 import {
@@ -27,7 +32,10 @@ export interface JudgedFeedback {
   /** How widely the person asked the next round to explore; null when they chose nothing. */
   next_direction: RoundDirection | null;
   judged_at: string;
-  judgments: JudgmentsRecord;
+  /** The regions the person marked and their judgments on them. */
+  judgments: Omit<JudgmentsRecord, "flags">;
+  /** The person's verdict on whole variants: pick or reject. A variant not listed has no flag. */
+  flags: FlagRecord[];
 }
 
 export interface PendingFeedback {
@@ -81,6 +89,7 @@ export function readFeedback(context: StudioContext, session: string): Result<Fe
       `Round ${latest.number} is judged but ${judgmentsPath} is missing or damaged. Restore it from version control; do not guess the judgments.`,
     );
   }
+  const { flags = [], ...regionJudgments } = judgments.data;
   return ok({
     status: "judged",
     session,
@@ -89,7 +98,8 @@ export function readFeedback(context: StudioContext, session: string): Result<Fe
     person_note: latest.person_note,
     next_direction: latest.next_direction ?? null,
     judged_at: latest.judged_at,
-    judgments: judgments.data,
+    judgments: regionJudgments,
+    flags,
   });
 }
 

@@ -1,4 +1,4 @@
-import type { RoundDirection } from "@session/contract";
+import type { RoundDirection, VariantFlag } from "@session/contract";
 import type { Rating } from "@ui";
 import type { CategoryId, JudgmentId, RegionId, RoundId, VariantId, WorkspaceId } from "./ids";
 
@@ -111,6 +111,9 @@ export interface Variant {
   /** The agent's free-text label for whatever rendered it, e.g. "svg". */
   tool: string;
 }
+
+/** The person's verdict on a whole variant; no flag is null. */
+export type { VariantFlag };
 
 /** An image the agent rendered, served by the studio server. */
 export interface Artwork {

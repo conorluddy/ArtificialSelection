@@ -14,6 +14,10 @@ export function VariantTile({
   aspectRatio = "4 / 5",
   markCount = 0,
   isSelected = false,
+  flag,
+  onFlag,
+  isFlagLocked = false,
+  onRetryFlagSave,
   onOpen,
   onRetry,
   className,
@@ -26,6 +30,7 @@ export function VariantTile({
       className={joinClassNames(styles.variantTile, className)}
       data-state={state}
       data-selected={isSelected || undefined}
+      data-flag={flag ?? undefined}
       aria-busy={state === "pending" || undefined}
       style={tileStyle}
       {...divAttributes}
@@ -33,6 +38,23 @@ export function VariantTile({
       {renderFrame({ variantId, state, src, onOpen, onRetry })}
       <div className={styles.footer}>
         <span>{variantId}</span>
+        {flag === undefined ? null : (
+          <span className={styles.flags}>
+            {FLAG_CONTROLS.map((control) => (
+              <button
+                key={control.flag}
+                type="button"
+                className={styles.flagControl}
+                aria-label={`${control.label} ${variantId}`}
+                aria-pressed={flag === control.flag}
+                disabled={isFlagLocked}
+                onClick={() => onFlag?.(control.flag)}
+              >
+                {control.key}
+              </button>
+            ))}
+          </span>
+        )}
         {markCount > 0 ? (
           <span className={styles.marks}>
             <span aria-hidden="true">◆ </span>
@@ -41,11 +63,25 @@ export function VariantTile({
           </span>
         ) : null}
       </div>
+      {onRetryFlagSave ? (
+        <div className={styles.flagFault} role="alert">
+          <span aria-hidden="true">◇ </span>NOT SAVED
+          <button type="button" className={styles.flagRetry} onClick={onRetryFlagSave}>
+            RETRY <span aria-hidden="true">↻</span>
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }
 
 // === PRIVATE HELPERS ===
+
+/** The letter on each control is the key that does the same from the keyboard. */
+const FLAG_CONTROLS = [
+  { flag: "pick", label: "Pick", key: "P" },
+  { flag: "reject", label: "Reject", key: "X" },
+] as const;
 
 type FrameInput = Pick<VariantTileProps, "variantId" | "state" | "src" | "onOpen" | "onRetry">;
 

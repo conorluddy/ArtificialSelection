@@ -75,6 +75,69 @@ describe("InspectScreen on a ready round", () => {
   });
 });
 
+describe("flagging the design that is open", () => {
+  const pressed = (name: string) => screen.getByRole("button", { name }).getAttribute("aria-pressed");
+
+  test("P and X flag it, the same key clears it, and no region is made", async () => {
+    const { client } = await renderInspect("02", "02-v01");
+    await screen.findByRole("button", { name: "Pick" });
+    fireEvent.keyDown(window, { key: "p" });
+    await waitFor(() => expect(pressed("Pick")).toBe("true"));
+    fireEvent.keyDown(window, { key: "x" });
+    await waitFor(() => expect(pressed("Reject")).toBe("true"));
+    expect(pressed("Pick")).toBe("false");
+    await waitFor(() =>
+      expect(client.putLog.at(-1)?.judgments).toMatchObject({
+        flags: [{ variant_id: "v01", flag: "reject" }],
+        regions: [],
+        judgments: [],
+      }),
+    );
+    fireEvent.keyDown(window, { key: "X" });
+    await waitFor(() => expect(pressed("Reject")).toBe("false"));
+  });
+
+  test("the labelled controls do the same, and the arrows still step between designs afterwards", async () => {
+    const { client, navigate } = await renderInspect("02", "02-v01");
+    fireEvent.click(await screen.findByRole("button", { name: "Pick" }));
+    await waitFor(() => expect(pressed("Pick")).toBe("true"));
+    await waitFor(() =>
+      expect(client.putLog.at(-1)?.judgments.flags).toEqual([{ variant_id: "v01", flag: "pick" }]),
+    );
+    fireEvent.keyDown(screen.getByRole("button", { name: "Pick" }), { key: "ArrowRight" });
+    expect(navigate).toHaveBeenLastCalledWith(expect.objectContaining({ variantId: "02-v02" }));
+  });
+
+  test("typing PX into a note changes no flag", async () => {
+    const { client } = await renderInspect("02", "02-v01");
+    const field = await openNewRegionNote();
+    for (const key of ["P", "X", "p", "x"]) {
+      fireEvent.keyDown(field, { key });
+    }
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(client.putLog.at(-1)?.judgments.judgments).toHaveLength(1));
+    expect(client.putLog.every((put) => (put.judgments.flags ?? []).length === 0)).toBe(true);
+    expect(pressed("Pick")).toBe("false");
+    expect(pressed("Reject")).toBe("false");
+  });
+
+  test("a judged round shows the flag and refuses a change", async () => {
+    const { client } = await renderInspect("01", "01-v02", (session) => {
+      const judgments = session.rounds[0]?.judgments;
+      if (judgments) {
+        judgments.flags = [{ variant_id: "v02", flag: "reject" }];
+      }
+    });
+    const reject = (await screen.findByRole("button", { name: "Reject" })) as HTMLButtonElement;
+    expect(reject.getAttribute("aria-pressed")).toBe("true");
+    expect(reject.disabled).toBe(true);
+    fireEvent.keyDown(window, { key: "p" });
+    fireEvent.click(screen.getByRole("button", { name: "Pick" }));
+    expect(pressed("Pick")).toBe("false");
+    expect(client.putLog).toEqual([]);
+  });
+});
+
 describe("InspectScreen keeps what the person was doing", () => {
   test("a ready round offers Send to agent", async () => {
     const { navigate } = await renderInspect("02", "02-v01");
@@ -188,8 +251,12 @@ describe("InspectScreen on a judged round", () => {
 
 // === HELPERS ===
 
-async function renderInspect(roundId: string, variantId: string) {
-  const { services, client } = await openDemoServices();
+async function renderInspect(
+  roundId: string,
+  variantId: string,
+  edit?: Parameters<typeof openDemoServices>[0],
+) {
+  const { services, client } = await openDemoServices(edit);
   const navigate = vi.fn();
   const route: Extract<Route, { name: "inspect" }> = {
     name: "inspect",

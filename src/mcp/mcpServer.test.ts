@@ -506,6 +506,65 @@ describe("the direction the person sends with a round", () => {
   });
 });
 
+describe("flags on whole variants", () => {
+  test("a reject and a region rated 5 on the same design both reach the agent, each with its scope", async () => {
+    const session = "culled-poster";
+    const opened = await agent.call<{ url: string }>("open_session", { session, brief: BRIEF });
+    const started = await agent.call<{ variants_path: string }>("start_round", { session });
+    for (const [index, shade] of [40, 90, 140].entries()) {
+      await agent.call("add_variant", {
+        session,
+        image_path: render(join(started.data.variants_path, `v0${index + 1}.png`), shade),
+        tool: "svg",
+      });
+    }
+    await agent.call("ready_round", { session, summary: "Three layouts." });
+    const base = `${new URL(opened.data.url).origin}/__selection/sessions/${session}/rounds/01`;
+    const headers = { [WRITE_HEADER]: "1", "content-type": "application/json" };
+    const at = "2026-12-02T10:00:00.000Z";
+    const judgments = {
+      schema_version: "1.3.0",
+      round: 1,
+      locked: false,
+      regions: [
+        {
+          id: "m1",
+          variant_id: "v01",
+          number: 1,
+          rect: { x_px: 2, y_px: 2, width_px: 20, height_px: 10 },
+          element_label: null,
+          created_at: at,
+        },
+      ],
+      judgments: [
+        { id: "j1", region_id: "m1", rating: 5, note: null, category: null, created_at: at, updated_at: at },
+      ],
+      flags: [
+        { variant_id: "v01", flag: "reject" },
+        { variant_id: "v02", flag: "pick" },
+      ],
+    };
+    const put = await fetch(`${base}/judgments`, { method: "PUT", headers, body: JSON.stringify(judgments) });
+    expect(put.status).toBe(200);
+    expect((await fetch(`${base}/judge`, { method: "POST", headers, body: "{}" })).status).toBe(200);
+
+    const feedback = await agent.call<{
+      flags: unknown[];
+      judgments: Record<string, unknown> & { judgments: { id: string; rating: number }[] };
+      unjudged_variants: string[];
+    }>("get_feedback", { session });
+    expect(feedback.data.flags).toEqual(judgments.flags);
+    expect(feedback.data.judgments).not.toHaveProperty("flags");
+    expect(feedback.data.judgments.judgments).toEqual([expect.objectContaining({ id: "j1", rating: 5 })]);
+    // v02 has a flag and no region, so the person did say something about it; v03 has neither.
+    expect(feedback.data.unjudged_variants).toEqual(["v03"]);
+    expect(feedback.guidance).toMatch(/reject: do not continue that design as a whole/);
+    expect(feedback.guidance).toMatch(/pick: it is worth continuing/);
+    expect(feedback.guidance).toMatch(/A judgment on a region of either still applies to that region/);
+    expect(feedback.guidance).toMatch(/no flag and no mark.*not a rejection/);
+  });
+});
+
 describe("starting in the wrong place", () => {
   test("a reopened server continues a session from the files alone", async () => {
     const { root: demoRoot } = rootWithDemoSession();

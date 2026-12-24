@@ -11,3 +11,4 @@
 | [ADR-0006](0006-the-category-list-is-a-file-in-the-session-folder-and-the-contract-moves-to-1-1-0.md) | The category list is a file in the session folder, and the contract moves to 1.1.0 | accepted | 2026-12-22 |
 | [ADR-0007](0007-region-crops-are-derived-files-in-the-round-folder-cut-with-one-webassembly-image-library.md) | Region crops are derived files in the round folder, cut with one WebAssembly image library | accepted | 2026-12-22 |
 | [ADR-0008](0008-the-direction-for-the-next-round-is-a-field-on-the-judged-round-record-and-the-contract-moves-to-1-2-0.md) | The direction for the next round is a field on the judged round record, and the contract moves to 1.2.0 | accepted | 2026-12-24 |
+| [ADR-0009](0009-a-variant-s-flag-is-an-entry-in-the-round-s-judgments-file-and-the-contract-moves-to-1-3-0.md) | A variant's flag is an entry in the round's judgments file, and the contract moves to 1.3.0 | accepted | 2026-12-24 |

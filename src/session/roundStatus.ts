@@ -135,6 +135,7 @@ export function emptyJudgments(roundNumber: number): JudgmentsRecord {
     locked: false,
     regions: [],
     judgments: [],
+    flags: [],
   };
 }
 
