@@ -36,18 +36,26 @@ None. Decided on 2026-12-24:
 - **Where a flag is stored.** In the round's `judgments.json`, beside its regions and judgments, so it is saved, locked and sent with them. This changes the contract, so an ADR for this PRD records the shape and the contract version before code.
 - **Response time.** 100 ms on a round of 100 variants.
 
+Decided while building, on 2026-12-24:
+
+- **Left and right at the end of a row.** They follow reading order onto the next or previous row, so one key walks the whole sheet. Up and down move one row and stop at the first and last.
+- **How the three states look.** A picked tile has a thin border and its P control filled. A rejected tile has its artwork dimmed and its X control filled. The current tile has a ring outside its frame, so a tile that is both picked and current shows both.
+- **Which controls a round shows.** A judged round shows only the control of the flag that is set, disabled. A rendering round shows none.
+- **Where a failed save shows on the inspect screen.** Beside the Pick and Reject buttons, with a retry.
+- **Alt on the inspect screen.** A key with Alt held is ignored unless a region is placed, where Alt is the one-pixel nudge.
+
 ## Requirements
 
 1. While a round is `ready`, the contact sheet MUST let the person give each variant a flag (pick, reject or none) with the keys below and with labelled controls on each tile.
 
    | Key | Action |
    | --- | --- |
-   | ← → ↑ ↓ | Move to the neighbouring visible variant |
+   | ← → ↑ ↓ | Move to the neighbouring visible variant; ← and → carry on across the end of a row |
    | P / X | Pick or reject the current variant; the same key again clears it |
    | Enter or Space | Inspect the current variant |
    | M | Show marked variants only, as today |
 
-2. The contact sheet MUST show which variant is current and MUST show the list of keys.
+2. The contact sheet MUST show which variant is current, MUST show picked and rejected variants apart from each other and from unflagged ones, and MUST show the list of keys.
 3. Setting a pick MUST clear a reject on the same variant, and the reverse.
 4. Setting or clearing a flag MUST NOT move the current variant.
 5. Setting or clearing a flag MUST NOT create or change a region or a judgment on a region.
