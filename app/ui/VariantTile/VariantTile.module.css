@@ -18,8 +18,10 @@
       cursor: pointer;
     }
 
+    /* Current: a ring outside the frame, so it can sit around a pick's border without hiding it. */
     .variantTile[data-selected] & {
-      border-color: var(--sel-bone);
+      outline: 1px solid var(--sel-bone);
+      outline-offset: 2px;
     }
   }
 
@@ -93,7 +95,7 @@
   }
 
   .variantTile[data-flag="pick"] .frame {
-    background: var(--sel-fill-selected);
+    border-color: var(--sel-bone);
   }
 
   .footer {
