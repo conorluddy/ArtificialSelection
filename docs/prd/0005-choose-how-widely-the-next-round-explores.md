@@ -1,7 +1,7 @@
 ---
 id: PRD-0005
 title: Choose how widely the next round explores
-status: approved
+status: shipped
 date: "2026-12-24"
 ---
 

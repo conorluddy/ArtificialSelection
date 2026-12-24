@@ -21,6 +21,8 @@ describe("session repository", () => {
       ["02", "ready"],
     ]);
     expect(rounds[0]?.personNote).toBe("Split is closest; the headline needs more weight.");
+    // Round 1 was judged before directions existed: it has none.
+    expect(rounds[0]?.nextDirection).toBeNull();
     expect(rounds[1]?.parent).toEqual({ kind: "round", roundId: "01" });
     expect(rounds[1]?.inputs.selectedJudgments.map((judgment) => judgment.judgmentId)).toEqual([
       "j-01",
@@ -92,8 +94,10 @@ describe("session repository", () => {
         elementLabel: null,
       }),
     );
-    const judged = unwrap(await repository.judgeRound(asId<RoundId>("02"), "Closer"));
-    expect(judged.data).toMatchObject({ status: "judged", personNote: "Closer" });
+    const judged = unwrap(
+      await repository.judgeRound(asId<RoundId>("02"), { personNote: "Closer", direction: "explore" }),
+    );
+    expect(judged.data).toMatchObject({ status: "judged", personNote: "Closer", nextDirection: "explore" });
     const stored = client.sessions.get(DEMO_SESSION_ID)?.rounds[1]?.judgments;
     expect(stored).toMatchObject({ locked: true, regions: [expect.objectContaining({ id: "m-03" })] });
   });
@@ -109,7 +113,10 @@ describe("session repository", () => {
         elementLabel: null,
       }),
     );
-    const judged = await services.repository.judgeRound(asId<RoundId>("02"), null);
+    const judged = await services.repository.judgeRound(asId<RoundId>("02"), {
+      personNote: null,
+      direction: null,
+    });
     expect(judged.ok).toBe(false);
     expect(services.repository.saves.current()).toMatchObject({
       status: "failed",
@@ -223,7 +230,7 @@ describe("the session's categories", () => {
     const { services, client } = await openDemoServices();
     unwrap(await services.repository.saveCategory(newCategory));
     expect(storedIn(client)?.categories.map((category) => category.id)).toEqual([...DEFAULT_IDS, "pop"]);
-    expect(storedIn(client)?.schema_version).toBe("1.1.0");
+    expect(storedIn(client)?.schema_version).toBe("1.2.0");
     const order = ["pop", ...DEFAULT_IDS].map((id) => asId<CategoryId>(id));
     unwrap(await services.repository.updateWorkspace(DEMO_SESSION_ID, { categoryOrder: order }));
     expect(storedIn(client)?.categories.map((category) => category.id)).toEqual(order);

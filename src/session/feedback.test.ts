@@ -6,7 +6,7 @@ import { ensureSession, startNextRound } from "./sessionOperations.js";
 import { contextFor, createTemporaryRoot, rootWithDemoSession } from "./testing.js";
 
 /** Marks the fixture's round 2 judged the way the review page would. */
-function judgeRoundTwo(session: string, personNote: string | null): void {
+function judgeRoundTwo(session: string, personNote: string | null, direction?: string | null): void {
   const judgmentsPath = join(session, "rounds/02/judgments.json");
   writeFileSync(
     judgmentsPath,
@@ -21,6 +21,7 @@ function judgeRoundTwo(session: string, personNote: string | null): void {
       status: "judged",
       judged_at: "2026-12-01T11:00:00.000Z",
       person_note: personNote,
+      ...(direction === undefined ? {} : { next_direction: direction }),
     }),
   );
 }
@@ -38,6 +39,32 @@ describe("reading feedback", () => {
         summary: expect.stringContaining("Narrowed"),
         judgments: { locked: true },
       },
+    });
+  });
+
+  test("the direction sent with the round comes back with it, and the next round is told it", () => {
+    const { root, session } = rootWithDemoSession();
+    judgeRoundTwo(session, null, "refine");
+    expect(readFeedback(contextFor(root), "demo")).toMatchObject({
+      ok: true,
+      value: { status: "judged", person_note: null, next_direction: "refine" },
+    });
+    expect(startNextRound(contextFor(root), "demo")).toMatchObject({
+      ok: true,
+      value: { round: 3, previous_direction: "refine" },
+    });
+  });
+
+  test("a round judged before directions existed reports none, whatever its note says", () => {
+    const { root, session } = rootWithDemoSession();
+    judgeRoundTwo(session, "For the next round, explore new directions rather than refining these.");
+    expect(readFeedback(contextFor(root), "demo")).toMatchObject({
+      ok: true,
+      value: { next_direction: null },
+    });
+    expect(startNextRound(contextFor(root), "demo")).toMatchObject({
+      ok: true,
+      value: { previous_direction: null },
     });
   });
 

@@ -1,3 +1,4 @@
+import type { RoundDirection } from "@session/contract";
 import type { Rating } from "@ui";
 import type { CategoryId, JudgmentId, RegionId, RoundId, VariantId, WorkspaceId } from "./ids";
 
@@ -74,6 +75,8 @@ export interface Round {
   summary: string | null;
   /** The person's note sent with the round, once judged. */
   personNote: string | null;
+  /** How widely the person asked the next round to explore when they sent this one; null when they chose nothing. */
+  nextDirection: RoundDirection | null;
   createdAt: string;
 }
 

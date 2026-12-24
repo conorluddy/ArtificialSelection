@@ -284,8 +284,18 @@ describe("a session over MCP", () => {
       unjudged_variants: [],
     });
     expect(feedback.data.judgments.judgments.map((judgment) => judgment.id)).toEqual(["j1"]);
+    expect(feedback.data).toMatchObject({ next_direction: null });
     expect(feedback.guidance).toMatch(/Rated 4 or 5/);
     expect(feedback.guidance).toMatch(/Never invent/);
+    // No direction was sent, so the advice on unsteered regions is what it was, and no direction is announced.
+    expect(feedback.guidance).toMatch(/Spend the round's exploratory variants here/);
+    expect(feedback.guidance).not.toMatch(/chose a direction/);
+    // Every note is acted on, rated or not, and a note without a rating is no longer called neutral.
+    expect(feedback.guidance).toMatch(/Act on every note, whether or not its judgment carries a rating/);
+    expect(feedback.guidance).not.toMatch(/neutral/i);
+    expect(feedback.guidance).toMatch(
+      /person_note .* the fixed references and the required copy outrank the direction .* the direction outranks your reading of the ratings/,
+    );
     // The region the person marked comes back as a crop on disk, and the agent is told to look at it first.
     const cropPath = join(root, "selection/poster/rounds/01/crops/m01-v01.png");
     expect(feedback.data).toMatchObject({
@@ -344,7 +354,9 @@ describe("a session over MCP", () => {
       session: "poster",
     });
     expect(started.data.categories).toEqual(EDITED_CATEGORIES);
+    expect(started.data).toMatchObject({ previous_direction: null });
     expect(started.guidance).toMatch(/3 to 6/);
+    expect(started.guidance).not.toMatch(/chose a direction/);
     expect(started.guidance).toMatch(/Keep the source/);
     expect(started.guidance).toMatch(/saved source/);
     expect(started.guidance).not.toMatch(RENDERER_NAMES);
@@ -371,6 +383,126 @@ describe("a session over MCP", () => {
       root,
       sessions: [{ session: "poster", rounds: 2, latest_round_status: "rendering" }],
     });
+  });
+});
+
+describe("the direction the person sends with a round", () => {
+  /** One round of a new session, sent by the person with `sent` as the judge request's body. */
+  async function sendFirstRound(session: string, sent: Record<string, unknown>, judgments?: unknown) {
+    const opened = await agent.call<{ url: string }>("open_session", { session, brief: BRIEF });
+    const started = await agent.call<{ variants_path: string; previous_direction: unknown }>("start_round", {
+      session,
+    });
+    expect(started.data.previous_direction).toBeNull();
+    await agent.call("add_variant", {
+      session,
+      image_path: render(join(started.data.variants_path, "v01.png"), 90),
+      tool: "svg",
+    });
+    await agent.call("ready_round", { session, summary: "One layout." });
+    const base = `${new URL(opened.data.url).origin}/__selection/sessions/${session}/rounds/01`;
+    const headers = { [WRITE_HEADER]: "1", "content-type": "application/json" };
+    if (judgments) {
+      const saved = await fetch(`${base}/judgments`, {
+        method: "PUT",
+        headers,
+        body: JSON.stringify(judgments),
+      });
+      expect(saved.status).toBe(200);
+    }
+    const judged = await fetch(`${base}/judge`, { method: "POST", headers, body: JSON.stringify(sent) });
+    expect(judged.status).toBe(200);
+    const feedback = await agent.call<{ next_direction: string | null }>("get_feedback", { session });
+    const next = await agent.call<{ previous_direction: string | null }>("start_round", { session });
+    return { feedback, next };
+  }
+  const at = "2026-12-02T10:00:00.000Z";
+  /** The same judgments each time: one rating with a note, and one note without a rating. */
+  const judgments = {
+    schema_version: "1.2.0",
+    round: 1,
+    locked: false,
+    regions: [
+      {
+        id: "m1",
+        variant_id: "v01",
+        number: 1,
+        rect: { x_px: 2, y_px: 2, width_px: 20, height_px: 10 },
+        element_label: null,
+        created_at: at,
+      },
+    ],
+    judgments: [
+      {
+        id: "j1",
+        region_id: "m1",
+        rating: 5,
+        note: "Keep this.",
+        category: null,
+        created_at: at,
+        updated_at: at,
+      },
+      {
+        id: "j2",
+        region_id: "m1",
+        rating: 0,
+        note: "Too tight.",
+        category: null,
+        created_at: at,
+        updated_at: at,
+      },
+    ],
+  };
+
+  test("identical judgments sent as Wild and as Polish give different directions and different guidance", async () => {
+    const wild = await sendFirstRound("wild-poster", { person_note: "Go on.", direction: "wild" }, judgments);
+    const polish = await sendFirstRound(
+      "polish-poster",
+      { person_note: "Go on.", direction: "polish" },
+      judgments,
+    );
+    expect(wild.feedback.data.next_direction).toBe("wild");
+    expect(polish.feedback.data.next_direction).toBe("polish");
+    expect(wild.next.data.previous_direction).toBe("wild");
+    expect(polish.next.data.previous_direction).toBe("polish");
+
+    for (const guidance of [wild.feedback.guidance, wild.next.guidance]) {
+      expect(guidance).toMatch(/Wild/);
+      expect(guidance).toMatch(/Try approaches unrelated to this round/);
+      expect(guidance).not.toMatch(/Change only what the notes ask to be corrected/);
+    }
+    for (const guidance of [polish.feedback.guidance, polish.next.guidance]) {
+      expect(guidance).toMatch(/Polish/);
+      expect(guidance).toMatch(/Change only what the notes ask to be corrected/);
+      expect(guidance).not.toMatch(/Try approaches unrelated/);
+    }
+    // The direction stands in for the general advice on breadth, and advises no count.
+    for (const guidance of [wild.next.guidance, polish.next.guidance]) {
+      expect(guidance).not.toMatch(/3 to 6/);
+      expect(guidance).toMatch(/the direction sets no number/);
+      expect(guidance).toMatch(/how you applied the direction, and what you could not follow/);
+    }
+    for (const guidance of [wild.feedback.guidance, polish.feedback.guidance]) {
+      expect(guidance).not.toMatch(/Spend the round's exploratory variants here/);
+      expect(guidance).toMatch(/Act on every note, whether or not its judgment carries a rating/);
+      expect(guidance).toMatch(/state how you applied the direction and what you could not follow/);
+      expect(guidance).toMatch(/outrank the direction/);
+      // There is a note and there are judgments, so there is something to correct.
+      expect(guidance).not.toMatch(/Ask them what to correct/);
+    }
+  });
+
+  test("Polish with no round note and no judgment tells the agent to ask before rendering", async () => {
+    const empty = await sendFirstRound("bare-polish", { direction: "polish" });
+    expect(empty.feedback.data).toMatchObject({ next_direction: "polish", person_note: null });
+    expect(empty.feedback.guidance).toMatch(
+      /nothing to correct\. Ask them what to correct before you render/,
+    );
+    const noted = await sendFirstRound("noted-polish", {
+      person_note: "Fix the kerning.",
+      direction: "polish",
+    });
+    expect(noted.feedback.guidance).not.toMatch(/Ask them what to correct/);
   });
 });
 

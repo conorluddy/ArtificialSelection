@@ -1,3 +1,4 @@
+import { ROUND_DIRECTIONS } from "@session/contract";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 import { DEMO_SESSION_ID, openDemoServices, renderWithServices } from "../../session/testing";
@@ -9,6 +10,9 @@ function renderSend(services: Awaited<ReturnType<typeof openDemoServices>>["serv
     <SendToAgentScreen route={{ name: "send", workspaceId: DEMO_SESSION_ID, roundId }} navigate={vi.fn()} />,
   );
 }
+
+const direction = (label: string) =>
+  screen.getByRole("radio", { name: new RegExp(label) }) as HTMLInputElement;
 
 describe("SendToAgentScreen", () => {
   test("sending a ready round with a note judges it on the server", async () => {
@@ -31,20 +35,108 @@ describe("SendToAgentScreen", () => {
     renderSend(services, "02");
     const note = (await screen.findByLabelText(/Note on the whole round/)) as HTMLTextAreaElement;
     fireEvent.change(note, { target: { value: "V-01 is closest." } });
-    fireEvent.click(screen.getByRole("button", { name: "Go wider" }));
-    fireEvent.click(screen.getByRole("button", { name: "Narrow down" }));
-    expect(screen.getByRole("button", { name: "Narrow down" }).getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByRole("button", { name: "Go wider" }).getAttribute("aria-pressed")).toBe("false");
-    expect(note.value).toBe(
-      "V-01 is closest. For the next round, refine only what I rated well; no new directions.",
-    );
+    fireEvent.click(screen.getByRole("button", { name: "More variants" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fewer variants" }));
+    expect(screen.getByRole("button", { name: "Fewer variants" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "More variants" }).getAttribute("aria-pressed")).toBe("false");
+    expect(note.value).toBe("V-01 is closest. For the next round, make 3 variants.");
     fireEvent.click(screen.getByRole("button", { name: /Send to agent/ }));
     await waitFor(() =>
       expect(client.sessions.get(DEMO_SESSION_ID)?.rounds[1]?.round).toMatchObject({
         status: "judged",
         person_note: note.value,
+        next_direction: null,
       }),
     );
+  });
+
+  test("the four directions are offered with their explanations, none chosen, and no breadth presets", async () => {
+    const { services } = await openDemoServices();
+    renderSend(services, "02");
+    const radios = (await screen.findAllByRole("radio")) as HTMLInputElement[];
+    expect(radios.map((radio) => radio.value)).toEqual(["wild", "explore", "refine", "polish"]);
+    expect(radios.some((radio) => radio.checked)).toBe(false);
+    for (const { instruction } of ROUND_DIRECTIONS) {
+      expect(screen.getByText(instruction)).toBeTruthy();
+    }
+    expect((screen.getByRole("button", { name: "Clear direction" }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    for (const label of ["Go wider", "Narrow down", "Nearly there"]) {
+      expect(screen.queryByRole("button", { name: label })).toBeNull();
+    }
+  });
+
+  test("the chosen direction is sent as a value and the note goes as typed", async () => {
+    const { services, client } = await openDemoServices();
+    renderSend(services, "02");
+    const note = (await screen.findByLabelText(/Note on the whole round/)) as HTMLTextAreaElement;
+    fireEvent.change(note, { target: { value: "V-01 is closest." } });
+    fireEvent.click(direction("Explore"));
+    fireEvent.click(direction("Refine"));
+    expect(direction("Refine").checked).toBe(true);
+    expect(direction("Explore").checked).toBe(false);
+    expect(note.value).toBe("V-01 is closest.");
+    fireEvent.click(screen.getByRole("button", { name: /Send to agent/ }));
+    await waitFor(() =>
+      expect(client.sessions.get(DEMO_SESSION_ID)?.rounds[1]?.round).toMatchObject({
+        status: "judged",
+        person_note: "V-01 is closest.",
+        next_direction: "refine",
+      }),
+    );
+    expect(await screen.findByText(/Direction: Refine\./)).toBeTruthy();
+  });
+
+  test("switching and then clearing the direction keeps the typed note and the count preset, and sends none", async () => {
+    const { services, client } = await openDemoServices();
+    renderSend(services, "02");
+    const note = (await screen.findByLabelText(/Note on the whole round/)) as HTMLTextAreaElement;
+    fireEvent.change(note, { target: { value: "V-01 is closest." } });
+    fireEvent.click(screen.getByRole("button", { name: "Fewer variants" }));
+    const typed = note.value;
+    fireEvent.click(direction("Explore"));
+    fireEvent.click(direction("Refine"));
+    fireEvent.click(screen.getByRole("button", { name: "Clear direction" }));
+    expect(screen.getAllByRole("radio").some((radio) => (radio as HTMLInputElement).checked)).toBe(false);
+    expect(note.value).toBe(typed);
+    expect(screen.getByRole("button", { name: "Fewer variants" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: /Send to agent/ }));
+    await waitFor(() =>
+      expect(client.sessions.get(DEMO_SESSION_ID)?.rounds[1]?.round).toMatchObject({
+        status: "judged",
+        person_note: "V-01 is closest. For the next round, make 3 variants.",
+        next_direction: null,
+      }),
+    );
+  });
+
+  test("Polish with no note and no judgments says there is nothing to correct, until a note is typed", async () => {
+    // The fixture's round 2 has no judgments yet.
+    const { services } = await openDemoServices();
+    renderSend(services, "02");
+    const note = await screen.findByLabelText(/Note on the whole round/);
+    const warning = () => screen.queryByText(/no note and no\s+judgments/);
+    expect(warning()).toBeNull();
+    fireEvent.click(direction("Refine"));
+    expect(warning()).toBeNull();
+    fireEvent.click(direction("Polish"));
+    expect(warning()).toBeTruthy();
+    fireEvent.change(note, { target: { value: "Tighten the headline." } });
+    expect(warning()).toBeNull();
+  });
+
+  test("a round sent with an old breadth sentence in its note shows the note and no direction", async () => {
+    const sentence = "For the next round, explore new directions rather than refining these.";
+    const { services } = await openDemoServices((session) => {
+      const first = session.rounds[0];
+      if (first?.round.status === "judged") {
+        first.round = { ...first.round, person_note: sentence };
+      }
+    });
+    renderSend(services, "01");
+    const sent = await screen.findByText(new RegExp(sentence));
+    expect(sent.textContent).not.toContain("Direction:");
   });
 
   test("a round already sent says so instead of offering to send again", async () => {

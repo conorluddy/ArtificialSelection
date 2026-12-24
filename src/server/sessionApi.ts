@@ -4,6 +4,7 @@ import { extname, join, sep } from "node:path";
 import { API_PREFIX, WRITE_HEADER } from "../product.js";
 import { putCategories } from "../session/categoryWrites.js";
 import {
+  ROUND_DIRECTION_IDS,
   ROUND_DIRECTORY_PATTERN,
   SAFE_FILE_NAME_PATTERN,
   SESSION_ID_PATTERN,
@@ -11,7 +12,7 @@ import {
 } from "../session/contract.js";
 import { describeRound, describeSession, listSessions } from "../session/describeSession.js";
 import { judgeRound, putJudgments, type RoundLocation } from "../session/judgmentWrites.js";
-import { type RoundRecord, roundRecordSchema } from "../session/records.js";
+import { type RoundRecord, roundDirectionSchema, roundRecordSchema } from "../session/records.js";
 import type { StudioError } from "../session/result.js";
 import { readJson } from "../session/sessionFiles.js";
 import { type StudioContext, sessionDirectoryFor } from "../session/sessionOperations.js";
@@ -28,7 +29,8 @@ import { type StudioContext, sessionDirectoryFor } from "../session/sessionOpera
 //   GET  /__selection/sessions/:session/rounds/:NN                round, variants, judgments
 //   GET  /__selection/sessions/:session/rounds/:NN/variants/:file a variant image
 //   PUT  /__selection/sessions/:session/rounds/:NN/judgments      replace the round's judgments
-//   POST /__selection/sessions/:session/rounds/:NN/judge          send the round to the agent
+//   POST /__selection/sessions/:session/rounds/:NN/judge          send the round to the agent, with an
+//                                                                 optional person_note and direction
 
 // === CONSTANTS ===
 
@@ -222,7 +224,22 @@ function sendJudged(exchange: Exchange, location: RoundLocation, body: unknown) 
   if (note !== null && note !== undefined && typeof note !== "string") {
     return sendProblem(exchange, 400, "INVALID_ARGUMENT", "person_note must be a string or null.");
   }
-  const judged = judgeRound(location, note ?? null, exchange.context.now());
+  const direction = roundDirectionSchema
+    .nullable()
+    .safeParse(body && typeof body === "object" && "direction" in body ? body.direction : null);
+  if (!direction.success) {
+    return sendProblem(
+      exchange,
+      400,
+      "INVALID_ARGUMENT",
+      `direction must be one of ${ROUND_DIRECTION_IDS.join(", ")}, or null for none.`,
+    );
+  }
+  const judged = judgeRound(
+    location,
+    { personNote: note ?? null, direction: direction.data },
+    exchange.context.now(),
+  );
   if (judged.ok) {
     sendJson(exchange, 200, judged.value);
   } else {

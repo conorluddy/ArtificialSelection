@@ -59,6 +59,35 @@ describe("RoundHistoryScreen", () => {
     expect(within(panel).getByText("Split is closest; the headline needs more weight.")).toBeTruthy();
   });
 
+  test("a round shows the direction it was sent with, and none for a round sent before directions", async () => {
+    await openHistory((session) => {
+      const first = session.rounds[0];
+      if (first?.round.status === "judged") {
+        first.round = { ...first.round, next_direction: "refine" };
+      }
+    });
+    const directionOf = (panel: HTMLElement) =>
+      within(panel).getByText("DIRECTION").nextElementSibling?.textContent;
+    fireEvent.click(rowOf("R1"));
+    expect(directionOf(screen.getByRole("region", { name: "R1 summary" }))).toBe("Refine");
+    fireEvent.click(rowOf("R2"));
+    expect(directionOf(screen.getByRole("region", { name: "R2 summary" }))).toBe("None");
+  });
+
+  test("an old breadth sentence in a note is shown as written and gives no direction", async () => {
+    const sentence = "For the next round, explore new directions rather than refining these.";
+    await openHistory((session) => {
+      const first = session.rounds[0];
+      if (first?.round.status === "judged") {
+        first.round = { ...first.round, person_note: sentence };
+      }
+    });
+    fireEvent.click(rowOf("R1"));
+    const panel = screen.getByRole("region", { name: "R1 summary" });
+    expect(within(panel).getByText(sentence)).toBeTruthy();
+    expect(within(panel).getByText("DIRECTION").nextElementSibling?.textContent).toBe("None");
+  });
+
   test("a round lists the judgments it acted on", async () => {
     await openHistory();
     const panel = screen.getByRole("region", { name: "R2 summary" });

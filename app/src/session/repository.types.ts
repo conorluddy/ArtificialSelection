@@ -9,6 +9,7 @@ import type {
   Variant,
   Workspace,
 } from "../domain/studio.types";
+import type { SentRound } from "./sessionClient";
 
 // The contract screens program against: one open studio session. Every method resolves to a Result; none throws.
 // Region and judgment writes apply at once and reach the server shortly after (see SaveStatus).
@@ -68,8 +69,8 @@ export interface StudioRepository {
   getRound(id: RoundId): Promise<Result<Round>>;
   /** In sheet order. A rendering round lists the variants that have landed so far. */
   listVariants(roundId: RoundId): Promise<Result<readonly Variant[]>>;
-  /** Sends a ready round to the agent with an optional note. Its judgments lock. */
-  judgeRound(id: RoundId, personNote: string | null): Promise<Result<Mutation<Round>>>;
+  /** Sends a ready round to the agent with an optional note and direction. Its judgments lock. */
+  judgeRound(id: RoundId, sent: SentRound): Promise<Result<Mutation<Round>>>;
 
   /** Creates or edits a region on a ready round; a new one gets the next session-wide number. */
   saveRegion(input: NewRegion): Promise<Result<Mutation<Region>>>;

@@ -2,7 +2,12 @@ import { join } from "node:path";
 import { SESSION_PATHS } from "./contract.js";
 import { describeRound, type RoundDescription } from "./describeSession.js";
 import { validateSession } from "./readSession.js";
-import { type JudgmentsRecord, judgmentsRecordSchema, type RoundRecord } from "./records.js";
+import {
+  type JudgmentsRecord,
+  judgmentsRecordSchema,
+  type RoundDirection,
+  type RoundRecord,
+} from "./records.js";
 import { fail, failWithIssues, ok, type Result } from "./result.js";
 import { emptyJudgments, ensureJudgmentsEditable, lockJudgments, markRoundJudged } from "./roundStatus.js";
 import { readJson, snapshotFile, writeJson } from "./sessionFiles.js";
@@ -56,15 +61,22 @@ export function putJudgments(location: RoundLocation, body: unknown): Result<Jud
   return ok(parsed.data);
 }
 
-/** ready → judged: the person sent the round to the agent. Locks the judgments; an optional note covers the round. */
+/**
+ * ready → judged: the person sent the round to the agent. Locks the judgments; an optional note covers the
+ * round, and an optional direction says how widely the next round explores.
+ */
 export function judgeRound(
   location: RoundLocation,
-  personNote: string | null,
+  sent: { personNote: string | null; direction: RoundDirection | null },
   at: Date,
 ): Result<RoundDescription> {
   const { round, roundDirectory, sessionDirectory } = location;
-  const note = personNote && personNote.trim() !== "" ? personNote : null;
-  const judged = markRoundJudged(round, { personNote: note, at: at.toISOString() });
+  const note = sent.personNote && sent.personNote.trim() !== "" ? sent.personNote : null;
+  const judged = markRoundJudged(round, {
+    personNote: note,
+    direction: sent.direction,
+    at: at.toISOString(),
+  });
   if (!judged.ok) {
     return judged;
   }

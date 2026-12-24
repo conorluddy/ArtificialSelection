@@ -7,7 +7,7 @@
 | [PRD-0002](0002-get-feedback-shows-the-agent-what-was-marked.md) | get_feedback shows the agent what was marked | shipped | 2026-12-21 |
 | [PRD-0003](0003-the-category-list-lives-in-the-session-folder.md) | The category list lives in the session folder | shipped | 2026-12-21 |
 | [PRD-0004](0004-record-what-to-avoid-in-a-taste-profile.md) | Record what to avoid in a taste profile | abandoned | 2026-12-24 |
-| [PRD-0005](0005-choose-how-widely-the-next-round-explores.md) | Choose how widely the next round explores | approved | 2026-12-24 |
+| [PRD-0005](0005-choose-how-widely-the-next-round-explores.md) | Choose how widely the next round explores | shipped | 2026-12-24 |
 | [PRD-0006](0006-keep-a-survivor-across-rounds.md) | Keep a survivor across rounds | approved | 2026-12-24 |
 | [PRD-0007](0007-cull-a-round-from-the-keyboard.md) | Cull a round from the keyboard | approved | 2026-12-24 |
 | [PRD-0008](0008-compare-two-variants-at-the-same-scale.md) | Compare two variants at the same scale | approved | 2026-12-24 |
