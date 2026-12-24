@@ -265,7 +265,7 @@ export type ReadyRound = z.infer<typeof readyRoundSchema>;
 export type JudgedRound = z.infer<typeof judgedRoundSchema>;
 export type RoundRecord = z.infer<typeof roundRecordSchema>;
 export type RoundStatus = RoundRecord["status"];
-export type RoundDirection = z.infer<typeof roundDirectionSchema>;
+export type { RoundDirection } from "./contract.js";
 export type VariantRecord = z.infer<typeof variantRecordSchema>;
 export type VariantInput = z.infer<typeof variantInputSchema>;
 export type SessionRating = z.infer<typeof ratingSchema>;
