@@ -129,6 +129,8 @@ docs/          PRD-0001 and the ADRs; `node scripts/whatwhy.mjs status`
 
 `src/session` imports from neither `src/server` nor `src/mcp`, so a CLI or another wrapper can be added over it. The published package ships `dist/` with the built page inside.
 
+To release, change `version` in `package.json` and the status line above in a pull request. Merging it publishes that version to npm (ADR-0010).
+
 ## Origin and what was left behind
 
 This began as the design-review feature of a larger video and motion-graphics harness, where it was a React app, a local server, CLI commands and a skill. It is a fresh build of that one feature (see PRD-0001). Not carried over: the CLI and the skill, safe-zone checking (it needed the harness's lint package, typography rules and a headless browser), picking a variant into a video brief, inspiration-library references, and the design system's publishing machinery.

@@ -1,0 +1,79 @@
+name: publish
+
+# Publishes to npm when the version in package.json on main is not on the registry yet (ADR-0010).
+# On a pull request that changes package.json it only checks and packs, so a bump is proven before it is merged.
+# npm trusts this file by name: renaming it means setting the trusted publisher up again.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "package.json"
+      - ".github/workflows/publish.yml"
+  pull_request:
+    paths:
+      - "package.json"
+      - ".github/workflows/publish.yml"
+  workflow_dispatch: # retries a failed publish
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      is-unpublished: ${{ steps.version.outputs.is-unpublished }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false # what is published is never built from a cache
+      - id: version
+        name: Compare the version with the registry
+        run: |
+          set -euo pipefail
+          name=$(jq -r .name package.json)
+          version=$(jq -r .version package.json)
+          published=$(npm view "$name" versions --json)
+          is_unpublished=$(jq --arg version "$version" '[.] | flatten | index($version) == null' <<< "$published")
+          echo "is-unpublished=$is_unpublished" >> "$GITHUB_OUTPUT"
+          echo "$name $version, not on npm yet: $is_unpublished" >> "$GITHUB_STEP_SUMMARY"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm test
+      - name: Build and pack
+        run: mkdir release && npm pack --pack-destination release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package
+          path: release/*.tgz
+          if-no-files-found: error
+
+  # Holds the right to publish, so it installs nothing and runs no code from the repository.
+  publish:
+    needs: pack
+    if: github.ref == 'refs/heads/main' && needs.pack.outputs.is-unpublished == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24 # trusted publishing needs npm 11.5.1 or later
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: package
+          path: release
+      - run: npm publish ./release/*.tgz --access public
