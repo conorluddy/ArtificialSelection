@@ -1,6 +1,6 @@
 {
   "name": "artificialselection",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "A local MCP server where a person and an agent iterate on static designs in rounds: the agent renders variants, the person marks, rates and notes them in a review page, the agent reads the judgments.",
   "type": "module",
   "license": "Apache-2.0",

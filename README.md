@@ -9,7 +9,7 @@ It renders nothing itself and never calls a model. It is the review surface and 
 
 **Try the review page:** https://conorluddy.github.io/artificialselection/ is the page itself, showing a real first round an agent rendered through this package. Marks and ratings there stay in your browser tab.
 
-Status: 0.3.0.
+Status: 0.3.1.
 
 ## Install
 
