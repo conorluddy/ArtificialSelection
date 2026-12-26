@@ -157,6 +157,12 @@ function InspectReady({
     onDraftChange: setDraft,
     onSaveDraft: (rect) => void saveDrawnRegion(rect),
     onClosePopover: closePopover,
+    onRemoveSelected: () => {
+      if (selectedRegion) {
+        void removeRegion(selectedRegion.id);
+      }
+    },
+    onLeave: () => navigate({ name: "sheet", workspaceId: route.workspaceId, roundId: route.roundId }),
     onPrevious: () => goToVariant(-1),
     onNext: () => goToVariant(1),
     onFlag: toggleFlag,
@@ -258,7 +264,9 @@ function InspectReady({
               {lockedReason}
             </p>
           ) : null}
-          {isMarkingActive && !isOverlayHidden && !selectedRegion ? <MarkingTip /> : null}
+          {isMarkingActive && !isOverlayHidden && !selectedRegion ? (
+            <MarkingTip isPlacing={draft.kind !== "none"} />
+          ) : null}
           {selectedRegion ? (
             <div className={styles.legendDock}>
               <RatingLegend />
@@ -295,6 +303,7 @@ function InspectReady({
             brief={brief}
             lockedReason={lockedReason}
             position={popover.position}
+            onRemove={() => void removeRegion(selectedRegion.id)}
             onDone={closePopover}
           />
         ) : null}
@@ -310,11 +319,11 @@ function lockedReasonFor(status: RoundStatus): string | null {
   return status === "rendering" ? "The agent is still rendering this round." : null;
 }
 
-function MarkingTip() {
+function MarkingTip({ isPlacing }: { isPlacing: boolean }) {
   return (
     <p className={styles.tip}>
       Drag a rectangle across any detail. <Kbd>R</Kbd> place <Kbd>←↑↓→</Kbd> move <Kbd>⇧</Kbd> resize{" "}
-      <Kbd>↵</Kbd> save <Kbd>ESC</Kbd> cancel <Kbd>P</Kbd> pick <Kbd>X</Kbd> reject
+      <Kbd>↵</Kbd> save <Kbd>ESC</Kbd> {isPlacing ? "cancel" : "back"} <Kbd>P</Kbd> pick <Kbd>X</Kbd> reject
     </p>
   );
 }

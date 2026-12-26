@@ -14,6 +14,10 @@ export interface InspectKeyboardOptions {
   onDraftChange: (draft: RegionDraft) => void;
   onSaveDraft: (rect: RegionRect) => void;
   onClosePopover: () => void;
+  /** Delete or Backspace on a round that can take marks, with a region's popover open. */
+  onRemoveSelected: () => void;
+  /** Escape with nothing placed and no popover open. */
+  onLeave: () => void;
   onPrevious: () => void;
   onNext: () => void;
   /** P or X on a round that can take marks: the same key again clears the flag. */
@@ -28,7 +32,8 @@ export const NUDGE_STEP_PX = 10;
 /**
  * The keyboard path. On a round that can take marks, R places a region; while one is placed the arrows move it,
  * Shift+arrows resize it, Enter saves and Escape cancels. With none placed the arrows go to the previous and next
- * variant, and P and X pick or reject the design. Keys typed into fields are left alone.
+ * variant, P and X pick or reject the design, and Escape closes an open popover or else leaves the screen. Delete or Backspace
+ * removes the region whose popover is open. Keys typed into fields are left alone.
  */
 export function useInspectKeyboard(options: InspectKeyboardOptions): void {
   const latest = useRef(options);
@@ -61,13 +66,15 @@ const ARROW_DIRECTIONS: Readonly<Record<string, NudgeDirection>> = {
   ArrowDown: "down",
 };
 
+const REMOVE_KEYS: ReadonlySet<string> = new Set(["Delete", "Backspace"]);
+
 const FLAG_KEYS: Readonly<Record<string, VariantFlag>> = { p: "pick", x: "reject" };
 
 /** Returns whether the key was used. */
 function handleKey(event: KeyboardEvent, options: InspectKeyboardOptions): boolean {
   const { draft } = options;
   if (event.key === "Escape") {
-    return handleEscape(options);
+    return handleEscape(event, options);
   }
   if (options.isMarking && (event.key === "r" || event.key === "R")) {
     options.onDraftChange({ kind: "placed", rect: defaultRegionRect(options.artwork) });
@@ -91,7 +98,7 @@ function handleKey(event: KeyboardEvent, options: InspectKeyboardOptions): boole
   return false;
 }
 
-function handleEscape(options: InspectKeyboardOptions): boolean {
+function handleEscape(event: KeyboardEvent, options: InspectKeyboardOptions): boolean {
   if (options.draft.kind !== "none") {
     options.onDraftChange({ kind: "none" });
     return true;
@@ -100,10 +107,19 @@ function handleEscape(options: InspectKeyboardOptions): boolean {
     options.onClosePopover();
     return true;
   }
-  return false;
+  // Holding Escape to close a popover must not carry on out of the screen.
+  if (event.repeat) {
+    return false;
+  }
+  options.onLeave();
+  return true;
 }
 
 function handleBrowsingKey(event: KeyboardEvent, options: InspectKeyboardOptions): boolean {
+  if (REMOVE_KEYS.has(event.key) && options.isPopoverOpen && options.isMarking && !event.repeat) {
+    options.onRemoveSelected();
+    return true;
+  }
   if (options.isPopoverOpen || isInteractiveTarget(event.target)) {
     return false;
   }
@@ -125,6 +141,10 @@ function handleBrowsingKey(event: KeyboardEvent, options: InspectKeyboardOptions
 
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+  // The stars are radios: they take focus but no text.
+  if (target instanceof HTMLInputElement && target.type === "radio") {
     return false;
   }
   return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);

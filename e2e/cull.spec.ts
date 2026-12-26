@@ -105,7 +105,7 @@ test("a person culls a hundred-variant round from the keyboard and the agent rea
     });
 
     await test.step("back on the sheet the filter is as it was, and the rejected design has left it", async () => {
-      await page.goBack();
+      await page.keyboard.press("Escape");
       await expect(page.getByRole("button", { name: "PICKED · 1" })).toHaveAttribute("aria-pressed", "true");
       await expect(page.getByRole("button", { name: /^Open V-/ })).toHaveCount(1);
       await expect(tile(page, 5)).toHaveAttribute("data-selected", "true");
