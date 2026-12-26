@@ -43,6 +43,29 @@ describe("InspectScreen on a ready round", () => {
     expect(client.putLog).toEqual([]);
   });
 
+  test("escape returns to the round's sheet once no region is being placed", async () => {
+    const { navigate } = await renderInspect("02", "02-v01");
+    await startMarking();
+    fireEvent.keyDown(window, { key: "r" });
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(navigate).not.toHaveBeenCalled();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(SHEET_ROUTE);
+  });
+
+  test("escape closes an open popover and stays, even while the key is held", async () => {
+    const { navigate } = await renderInspect("02", "02-v01");
+    await startMarking();
+    drawRectangle({ x: 10, y: 20 }, { x: 110, y: 70 });
+    await screen.findByRole("dialog");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.keyDown(window, { key: "Escape", repeat: true });
+    expect(navigate).not.toHaveBeenCalled();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(SHEET_ROUTE);
+  });
+
   test("a removed region comes back with undo", async () => {
     const { client } = await renderInspect("02", "02-v01");
     await startMarking();
@@ -218,6 +241,13 @@ describe("InspectScreen keeps what the person was doing", () => {
 });
 
 describe("InspectScreen on a judged round", () => {
+  test("escape returns to the round's sheet", async () => {
+    const { navigate } = await renderInspect("01", "01-v02");
+    await screen.findByRole("button", { name: "100%" });
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(navigate).toHaveBeenCalledExactlyOnceWith({ ...SHEET_ROUTE, roundId: "01" });
+  });
+
   test("dragging draws nothing and the reason is shown", async () => {
     const { client } = await renderInspect("01", "01-v02");
     fireEvent.click(await screen.findByRole("button", { name: "100%" }));
@@ -250,6 +280,8 @@ describe("InspectScreen on a judged round", () => {
 });
 
 // === HELPERS ===
+
+const SHEET_ROUTE: Route = { name: "sheet", workspaceId: "demo", roundId: "02" };
 
 async function renderInspect(
   roundId: string,
