@@ -1,7 +1,7 @@
 ---
 id: ADR-0010
 title: Merging a version bump to main publishes it to npm from GitHub Actions
-status: proposed
+status: accepted
 date: "2026-12-26"
 prd: PRD-0001
 ---
