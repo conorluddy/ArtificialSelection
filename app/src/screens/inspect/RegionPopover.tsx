@@ -25,6 +25,7 @@ export interface RegionPopoverProps {
   /** Why the rows cannot change, or null when they can. */
   lockedReason: string | null;
   position: Point;
+  onRemove: () => void;
   onDone: () => void;
 }
 
@@ -156,7 +157,19 @@ export const RegionPopover = forwardRef<HTMLDivElement, RegionPopoverProps>(
             </h2>
             <span className={styles.quiet}>{describeRect(region.rect)}</span>
           </div>
-          <span className={styles.quiet}>{judgments.length} SAVED</span>
+          <div className={styles.popoverAside}>
+            <span className={styles.quiet}>{judgments.length} SAVED</span>
+            <button
+              type="button"
+              className={styles.textAction}
+              aria-label={`Remove ${label}`}
+              aria-keyshortcuts="Delete Backspace"
+              disabled={props.lockedReason !== null}
+              onClick={props.onRemove}
+            >
+              REMOVE <span aria-hidden="true">⌫</span>
+            </button>
+          </div>
         </div>
         {props.lockedReason ? (
           <p className={styles.lockNote} role="note">

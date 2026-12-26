@@ -326,6 +326,15 @@
   flex-direction: column;
 }
 
+.popoverAside {
+  display: flex;
+  flex-direction: column;
+}
+
+.popoverAside > .textAction {
+  align-self: flex-end;
+}
+
 .popoverHeading {
   margin: 0;
   font-family: var(--font-sel-mono);

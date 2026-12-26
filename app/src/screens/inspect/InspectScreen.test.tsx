@@ -78,6 +78,50 @@ describe("InspectScreen on a ready round", () => {
     await waitFor(() => expect(client.putLog.at(-1)?.judgments.regions).toHaveLength(1));
   });
 
+  test.each(["Delete", "Backspace"])(
+    "%s removes the selected region, and undo brings it back",
+    async (key) => {
+      const { client } = await renderInspect("02", "02-v01");
+      await startMarking();
+      drawRectangle({ x: 10, y: 20 }, { x: 110, y: 70 });
+      await screen.findByRole("dialog");
+      rate("Typography", 4);
+      await waitFor(() => expect(client.putLog.at(-1)?.judgments.judgments).toHaveLength(1));
+      // Focus is still on the star that was pressed.
+      fireEvent.keyDown(within(screen.getByRole("dialog")).getByRole("radio", { checked: true }), { key });
+      await waitFor(() => expect(client.putLog.at(-1)?.judgments.regions).toHaveLength(0));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      fireEvent.click(await screen.findByRole("button", { name: /UNDO/ }));
+      await waitFor(() => expect(client.putLog.at(-1)?.judgments.judgments).toHaveLength(1));
+    },
+  );
+
+  test("the popover of a selected region offers to remove it", async () => {
+    const { client } = await renderInspect("02", "02-v01");
+    await startMarking();
+    drawRectangle({ x: 10, y: 20 }, { x: 110, y: 70 });
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Remove M-03" }));
+    await waitFor(() => expect(client.putLog.at(-1)?.judgments.regions).toHaveLength(0));
+  });
+
+  test("Backspace in a note edits the note and keeps the region", async () => {
+    const { client } = await renderInspect("02", "02-v01");
+    const field = await openNewRegionNote();
+    fireEvent.keyDown(field, { key: "Backspace" });
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(client.putLog.at(-1)?.judgments.regions).toHaveLength(1);
+  });
+
+  test("escape closes the popover while a star has focus", async () => {
+    await renderInspect("02", "02-v01");
+    await startMarking();
+    drawRectangle({ x: 10, y: 20 }, { x: 110, y: 70 });
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.keyDown(within(dialog).getAllByRole("radio")[0] as HTMLElement, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   test("next follows variant numbers", async () => {
     const { navigate } = await renderInspect("02", "02-v01");
     fireEvent.click(await screen.findByRole("button", { name: "Next ›" }));
@@ -276,6 +320,11 @@ describe("InspectScreen on a judged round", () => {
     await renderInspect("01", "01-v02");
     const remove = await screen.findByRole("button", { name: "Remove region M-01" });
     expect((remove as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "M-01" }));
+    await screen.findByRole("dialog");
+    fireEvent.keyDown(window, { key: "Delete" });
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Remove region M-01" })).toBeTruthy();
   });
 });
 

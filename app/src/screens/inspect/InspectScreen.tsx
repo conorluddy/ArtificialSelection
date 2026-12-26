@@ -157,6 +157,11 @@ function InspectReady({
     onDraftChange: setDraft,
     onSaveDraft: (rect) => void saveDrawnRegion(rect),
     onClosePopover: closePopover,
+    onRemoveSelected: () => {
+      if (selectedRegion) {
+        void removeRegion(selectedRegion.id);
+      }
+    },
     onLeave: () => navigate({ name: "sheet", workspaceId: route.workspaceId, roundId: route.roundId }),
     onPrevious: () => goToVariant(-1),
     onNext: () => goToVariant(1),
@@ -298,6 +303,7 @@ function InspectReady({
             brief={brief}
             lockedReason={lockedReason}
             position={popover.position}
+            onRemove={() => void removeRegion(selectedRegion.id)}
             onDone={closePopover}
           />
         ) : null}

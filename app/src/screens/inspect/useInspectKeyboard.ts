@@ -14,6 +14,8 @@ export interface InspectKeyboardOptions {
   onDraftChange: (draft: RegionDraft) => void;
   onSaveDraft: (rect: RegionRect) => void;
   onClosePopover: () => void;
+  /** Delete or Backspace on a round that can take marks, with a region's popover open. */
+  onRemoveSelected: () => void;
   /** Escape with nothing placed and no popover open. */
   onLeave: () => void;
   onPrevious: () => void;
@@ -30,7 +32,8 @@ export const NUDGE_STEP_PX = 10;
 /**
  * The keyboard path. On a round that can take marks, R places a region; while one is placed the arrows move it,
  * Shift+arrows resize it, Enter saves and Escape cancels. With none placed the arrows go to the previous and next
- * variant, P and X pick or reject the design, and Escape closes an open popover or else leaves the screen. Keys typed into fields are left alone.
+ * variant, P and X pick or reject the design, and Escape closes an open popover or else leaves the screen. Delete or Backspace
+ * removes the region whose popover is open. Keys typed into fields are left alone.
  */
 export function useInspectKeyboard(options: InspectKeyboardOptions): void {
   const latest = useRef(options);
@@ -62,6 +65,8 @@ const ARROW_DIRECTIONS: Readonly<Record<string, NudgeDirection>> = {
   ArrowUp: "up",
   ArrowDown: "down",
 };
+
+const REMOVE_KEYS: ReadonlySet<string> = new Set(["Delete", "Backspace"]);
 
 const FLAG_KEYS: Readonly<Record<string, VariantFlag>> = { p: "pick", x: "reject" };
 
@@ -111,6 +116,10 @@ function handleEscape(event: KeyboardEvent, options: InspectKeyboardOptions): bo
 }
 
 function handleBrowsingKey(event: KeyboardEvent, options: InspectKeyboardOptions): boolean {
+  if (REMOVE_KEYS.has(event.key) && options.isPopoverOpen && options.isMarking && !event.repeat) {
+    options.onRemoveSelected();
+    return true;
+  }
   if (options.isPopoverOpen || isInteractiveTarget(event.target)) {
     return false;
   }
@@ -132,6 +141,10 @@ function handleBrowsingKey(event: KeyboardEvent, options: InspectKeyboardOptions
 
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+  // The stars are radios: they take focus but no text.
+  if (target instanceof HTMLInputElement && target.type === "radio") {
     return false;
   }
   return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
