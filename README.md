@@ -9,7 +9,7 @@ It renders nothing itself and never calls a model. It is the review surface and 
 
 **Try the review page:** https://conorluddy.github.io/artificialselection/ is the page itself, showing a real first round an agent rendered through this package. Marks and ratings there stay in your browser tab.
 
-Status: 0.3.2.
+Status: 0.3.3.
 
 ## Install
 
@@ -35,7 +35,7 @@ command = "npx"
 args = ["-y", "artificialselection", "--root", "/path/to/project"]
 ```
 
-**From this checkout**, before it is published: `pnpm install && pnpm build`, then use `node /absolute/path/to/dist/bin.js` in place of `npx -y artificialselection`.
+**From this checkout**: `pnpm install && pnpm build`, then use `node /absolute/path/to/dist/bin.js` in place of `npx -y artificialselection`.
 
 Then ask the agent for design directions: "Open a design session for a launch poster, 1080 by 1350, with the copy …".
 
@@ -47,7 +47,7 @@ Sessions live in `<root>/selection/<session>/`. The root is, in order:
 2. the `ARTIFICIAL_SELECTION_ROOT` environment variable,
 3. the directory the host started the server in.
 
-Desktop hosts start servers with no project directory. If the root is missing, not writable, or the filesystem root, every tool answers with `STUDIO_ROOT_UNUSABLE` and how to set it. With Claude Code, pass it as `--env ARTIFICIAL_SELECTION_ROOT=/path/to/project` before the server name.
+Desktop hosts start servers with no project directory. If the root is not a directory or not writable, or no root was set and the server was started in the filesystem root, every tool answers with `STUDIO_ROOT_UNUSABLE` and how to set it. With Claude Code, pass it as `--env ARTIFICIAL_SELECTION_ROOT=/path/to/project` before the server name.
 
 ### Port
 
@@ -57,9 +57,9 @@ The review page prefers port 5274 (`--port` or `ARTIFICIAL_SELECTION_PORT` to ch
 
 | Tool | Does |
 | --- | --- |
-| `open_session` | Creates a session from a brief (title, direction, required copy, canvas size), or reopens one by name. Returns the folder, the review URL, the person's categories and where the session stands. |
+| `open_session` | Creates a session from a brief (title, direction, required copy, canvas size and, optionally, `max_variants`), or reopens one by name. Returns the folder, the review URL, the person's categories and where the session stands. |
 | `add_reference` | Copies a file the person gave into the session with a role (`fixed` or `guide`) and their note, verbatim. |
-| `start_round` | Opens the next round. Returns the folder for its images, the person's categories with their guidance, and `previous_direction`: how widely the person asked this round to explore. Refused until the last round is judged. |
+| `start_round` | Opens the next round. Returns the folder for its images, the canvas size, the limit on variants, the person's categories with their guidance, and `previous_direction`: how widely the person asked this round to explore. Refused until the last round is judged. |
 | `add_variant` | Registers one rendered image: checks it is a PNG, JPEG or WebP at the canvas size, copies it in if needed, and writes its record. |
 | `ready_round` | Validates the round and hands it to the person, with a summary of what changed and why. |
 | `get_feedback` | Returns the person's judgments, a crop of each region they marked, `flags` (the whole designs they picked or rejected), `next_direction` (Wild, Explore, Refine, Polish or none, chosen when they sent the round) and the rules for acting on them; or `pending`. |
@@ -67,7 +67,9 @@ The review page prefers port 5274 (`--port` or `ARTIFICIAL_SELECTION_PORT` to ch
 
 Errors are `{ code, message, retryable }`, and the message says what to do next.
 
-There is no skill. The procedure reaches the agent where it is needed: the loop in the server's instructions, round-size guidance and pre-ready checks in the result of `start_round`, and the rules for turning judgments into the next round in the result of `get_feedback`. The `start_round` guidance also covers how to make variants that can be remade and read (named fonts, measured text, kept source, accounted-for assets); it describes method and leaves the choice of renderer to the agent. The text is in `src/mcp/guidance.ts`.
+A round holds 1 to 12 variants unless the brief sets `max_variants` (1 to 100). Each round keeps the limit the brief had when it started, and `ready_round` refuses a round outside it. A session holds at most 99 rounds.
+
+There is no skill. The procedure reaches the agent where it is needed: the loop in the server's instructions, what each tool is for and when to call it in its description, round-size guidance and pre-ready checks in the result of `start_round`, and the rules for turning judgments into the next round in the result of `get_feedback`. The `start_round` guidance also covers how to make variants that can be remade and read (named fonts, measured text, kept source, accounted-for assets); it describes method and leaves the choice of renderer to the agent. The text is in `src/mcp/guidance.ts`.
 
 ## The session folder
 
@@ -84,11 +86,11 @@ All state is plain files that can be committed. Nothing lives only in memory.
   rounds/<NN>/crops/<name>.png     a crop of each marked region, made by get_feedback; safe to delete
 ```
 
-Every write validates the whole session afterwards and restores the files if it broke a rule. A damaged folder is reported with the file, the place in it and a suggested fix, on the review page and from the tools. The record shapes are Zod schemas in `src/session/records.ts`; the rules that span files are in `src/session/sessionCheck.ts`. This is contract version 1.3.0. 1.1.0 added `categories.json` (ADR-0006) and 1.2.0 added `next_direction` to a judged `round.json` (ADR-0008): how widely the person asked the next round to explore, or `null`. 1.3.0 added `flags` to `judgments.json` (ADR-0009): the person's pick or reject on a whole variant, made on the contact sheet with P and X. Any earlier 1.x folder opens unchanged: a judged round without `next_direction` has no direction, and a `judgments.json` without `flags` has none. It makes no promise of reading session folders from the harness it came from.
+Every write validates the whole session afterwards and restores the files if it broke a rule. A damaged folder is reported with the file, the place in it and a suggested fix, on the review page and from the tools. The record shapes are Zod schemas in `src/session/records.ts`; the rules that span files are in `src/session/sessionCheck.ts`. This is contract version 1.3.0. 1.1.0 added `categories.json` (ADR-0006) and 1.2.0 added `next_direction` to a judged `round.json` (ADR-0008): how widely the person asked the next round to explore, or `null`. 1.3.0 added `flags` to `judgments.json` (ADR-0009): the person's pick or reject on a whole variant, made with P and X on the contact sheet or while inspecting a variant. Any earlier 1.x folder opens unchanged: a judged round without `next_direction` has no direction, and a `judgments.json` without `flags` has none. It makes no promise of reading session folders from the harness it came from.
 
 `get_feedback` cuts a crop of each region the person marked, so the agent sees the detail instead of working it out from coordinates: the region plus a margin of a quarter of its longer side, at most 1,024 px, as `crops/m03-v01.png` for mark M-03 on variant `v01`. Crops are derived files, not records: delete them and the next `get_feedback` makes them again. A crop that cannot be made is listed with the reason and never holds back the judgments (ADR-0007).
 
-Only the review page writes `categories.json`; the agent reads the list from `open_session` and `start_round` and never edits it. Each judgment carries its own snapshot of its category, so a later edit does not rewrite a judged round. A list that version 0.1 kept in the browser's local storage is shown until the folder has its own, and is written to the folder on the next category change.
+Only the review page writes `categories.json`; the agent reads the list from `open_session` and `start_round` and never edits it. Each judgment carries its own snapshot of its category, so a later edit does not rewrite a judged round. A list that a page from before contract 1.1.0 kept in the browser's local storage is shown until the folder has its own, and is written to the folder on the next category change.
 
 ## Waiting for the person
 
@@ -108,7 +110,7 @@ So `get_feedback` takes `wait_seconds`, default 25 and at most 50. If the person
 ```sh
 pnpm install
 pnpm verify     # Biome, TypeScript, unit tests, build
-pnpm e2e        # builds, then a scripted agent and a real browser take a session through two rounds over MCP
+pnpm e2e        # builds the package and the project site, then runs the three journeys under e2e/ in a real browser
 pnpm dev        # the review page on Vite against a temporary copy of the demo session: open /?demo
 pnpm build:pages  # the project site: the review page with no server, over the session in site/sessions/
 ```
@@ -119,15 +121,18 @@ pnpm build:pages  # the project site: the review page with no server, over the s
 src/session/   records and schemas, round lifecycle, cross-file checks, reading and writing the folder
 src/server/    HTTP on 127.0.0.1: the built page, session endpoints, change events
 src/mcp/       the seven tools and the guidance text, a thin adapter over src/session
+src/root.ts    the sessions root and the port, from the command line, the environment or the working directory
+src/product.ts the product's names, environment variables and default port
 src/bin.ts     the one process: MCP over stdio plus the HTTP server
 app/           the React review page (Vite), with its ui/ components and tokens
 fixtures/      a two-round demo session (round 1 judged, round 2 ready)
 site/          the session folder the project site shows
-e2e/           the two-round journey, and the project site served as GitHub Pages serves it
-docs/          PRD-0001 and the ADRs; `node scripts/whatwhy.mjs status`
+scripts/       the whatwhy CLI, the demo session server for `pnpm dev`, the site export and the token build
+e2e/           the two-round journey over MCP, a keyboard cull of a hundred-variant round, and the project site served as GitHub Pages serves it
+docs/          the PRDs and ADRs; `node scripts/whatwhy.mjs status`
 ```
 
-`src/session` imports from neither `src/server` nor `src/mcp`, so a CLI or another wrapper can be added over it. The published package ships `dist/` with the built page inside.
+`src/session` imports from neither `src/server` nor `src/mcp`, so a CLI or another wrapper can be added over it. The published package ships `dist/`, with the built page inside, and `NOTICE`.
 
 To release, change `version` in `package.json` and the status line above in a pull request. Merging it publishes that version to npm (ADR-0010).
 

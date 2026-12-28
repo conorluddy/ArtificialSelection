@@ -5,11 +5,11 @@
 **Artificial Selection** (`artificialselection`): a local MCP server where a person and an agent iterate on static designs in rounds; the agent renders variants, the person marks, rates and notes them on a review page, and the agent reads those judgments.
 
 - **Stack**: Node 22+, pnpm, TypeScript (strict, no `any`), Zod 4, the MCP TypeScript SDK v2, React 18 + Vite, Vitest, Playwright, Biome.
-- **Layout**: `src/session` (the folder contract and every operation on it; imports nothing from the other two), `src/server` (HTTP on 127.0.0.1), `src/mcp` (tools and guidance text), `src/bin.ts` (the process), `app/` (the review page and its `ui/` components), `fixtures/demo-session`, `e2e/`.
-- **Test**: `pnpm verify` (Biome, tsc, unit tests, build), then `pnpm e2e` (two rounds over MCP in a real browser). Tests sit beside the code; `src/**/testing.ts` holds helpers.
+- **Layout**: `src/session` (the folder contract and every operation on it; imports nothing from the other two), `src/server` (HTTP on 127.0.0.1), `src/mcp` (tools and guidance text), `src/root.ts` (sessions root and port settings), `src/bin.ts` (the process), `app/` (the review page and its `ui/` components), `fixtures/demo-session`, `site/sessions` (the session the project site shows), `scripts/`, `docs/` (PRDs and ADRs), `e2e/`.
+- **Test**: `pnpm verify` (Biome, tsc, unit tests, build), then `pnpm e2e` (builds the package and the project site, then runs three journeys in a real browser: two rounds over MCP, a keyboard cull of a hundred-variant round, and the project site). Tests sit beside the code; `src/**/testing.ts` and `app/src/session/testing.tsx` hold helpers.
 - **Rules of the contract**: every write validates the whole session and restores the files if it broke a rule. Errors are `{ code, message, retryable }` with a message that says what to do next. stdout belongs to MCP: log to stderr.
-- **Names**: the product's names are in `src/product.ts`. Session folders are `<root>/selection/<session>/`. Error codes keep the `STUDIO_` prefix.
-- README.md has install lines, the tool list and what was found about host timeouts.
+- **Names**: the product's names are in `src/product.ts`. Session folders are `<root>/selection/<session>/`. Session and tool error codes keep the `STUDIO_` prefix. The exceptions are request-level: `INVALID_ARGUMENT` (a bad session name or request body), and `NOT_FOUND` and `METHOD_NOT_ALLOWED` from the HTTP API.
+- README.md has install lines, the tool list, the session folder layout and what was found about host timeouts.
 
 <!-- whatwhy:begin (managed by `whatwhy upgrade`; edits between the markers are overwritten) -->
 
