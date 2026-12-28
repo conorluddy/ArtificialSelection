@@ -169,7 +169,9 @@ export function registerTools(server: McpServer, dependencies: ToolDependencies)
         summary: z
           .string()
           .min(1)
-          .describe("What changed since the last round, why, and why this many variants."),
+          .describe(
+            "What changed since the last round, why, and why this many variants. Short paragraphs, a line break between them.",
+          ),
       }),
     },
     ({ session, summary }) =>

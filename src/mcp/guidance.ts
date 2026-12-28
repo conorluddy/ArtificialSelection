@@ -32,7 +32,7 @@ export const TOOL_DESCRIPTIONS = {
   add_variant:
     "Register one rendered image as a variant of the round you are rendering. Call it once per image, as each is finished: the person sees it appear. The image must be a PNG, JPEG or WebP at exactly the brief's canvas size; one outside the round's folder is copied in. Record how it was made (tool, settings, seed) and, from round two on, the IDs of the judgments it responds to. Pass an existing id to replace a variant you re-rendered.",
   ready_round:
-    "Finish the round and hand it to the person. Call it once every variant is added and you have looked at each at full size. summary says what changed since the last round, why, and why this many variants; the person reads it. Validates the whole round; if it reports problems, fix them and call it again.",
+    "Finish the round and hand it to the person. Call it once every variant is added and you have looked at each at full size. summary says what changed since the last round, why, and why this many variants; the person reads it beside the designs, so write short paragraphs with a line break between them, one per point. Validates the whole round; if it reports problems, fix them and call it again.",
   get_feedback:
     "Read the person's judgments on the latest round. Call it after ready_round and after telling the person the review URL. Waits up to wait_seconds for them to press Send to agent, then returns either their judgments with a crop of each marked region, flags (the whole designs they picked or rejected), next_direction (how widely they asked the next round to explore, or null) and how to act on them, or status `pending`. Pending is normal: call again, or stop and wait for the person to say they have sent it.",
   list_sessions:

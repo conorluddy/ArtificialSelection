@@ -38,16 +38,38 @@
   color: var(--sel-text-secondary);
 }
 
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Sized by its own width, so the grid's columns follow the room the notes leave it. */
+.main {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
 .notes {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  max-width: 720px;
+  gap: 16px;
+  max-width: 32em;
   color: var(--sel-text-secondary);
-  font-size: var(--sel-font-size-ui);
+  font-size: var(--sel-font-size-mobile-body);
+  line-height: 1.5;
 }
 
-.notes p {
+.note {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75em;
+}
+
+.note p {
   margin: 0;
 }
 
@@ -56,7 +78,29 @@
   font-size: var(--sel-font-size-label);
   letter-spacing: var(--sel-tracking-label);
   color: var(--sel-text-tertiary);
-  margin-right: 8px;
+}
+
+/* Wide windows: the notes sit beside the designs and stay in view while the sheet scrolls. */
+@media (min-width: 1100px) {
+  .body {
+    flex-direction: row-reverse;
+    align-items: flex-start;
+    gap: 24px;
+  }
+
+  .main {
+    flex: 1;
+  }
+
+  .notes {
+    flex: none;
+    width: 32em;
+    position: sticky;
+    top: 16px;
+    /* Longer than the window: the notes scroll on their own, clear of the round action below. */
+    max-height: calc(100vh - 104px);
+    overflow-y: auto;
+  }
 }
 
 .grid {
@@ -65,7 +109,7 @@
   gap: 12px;
 }
 
-@media (min-width: 1100px) {
+@container (min-width: 1076px) {
   .grid {
     grid-template-columns: repeat(8, minmax(0, 1fr));
   }

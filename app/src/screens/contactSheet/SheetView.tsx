@@ -101,37 +101,41 @@ export function SheetView({ data, navigate }: { data: SheetData; navigate: Navig
           />
         </div>
       </div>
-      <RoundNotes summary={round.summary} personNote={round.personNote} />
-      {flagWrites.state.status === "failed" ? (
-        <p className={styles.fault} role="alert">
-          Not flagged. {flagWrites.state.error.message}
-        </p>
-      ) : null}
-      {shownVariants.length === 0 ? (
-        <EmptyFilter filter={filter} hasAnyVariant={variants.length > 0} />
-      ) : (
-        <div className={styles.grid} ref={gridRef}>
-          {shownVariants.map((variant) => (
-            <VariantTile
-              key={variant.id}
-              data-variant-number={variant.number}
-              variantId={formatVariantLabel(variant.number)}
-              state="done"
-              src={variant.artwork.imageUrl}
-              aspectRatio={`${round.inputs.brief.canvas.widthPx} / ${round.inputs.brief.canvas.heightPx}`}
-              markCount={markCountByVariant.get(variant.id) ?? 0}
-              isSelected={variant.id === current?.id}
-              // A rendering round takes no flags, so its tiles have no controls.
-              flag={round.status === "rendering" ? undefined : (flagByVariant.get(variant.id) ?? null)}
-              isFlagLocked={!canFlag}
-              onFlag={(flag) => toggleFlag(variant, flag)}
-              onRetryFlagSave={flagSaves.failedVariantIds.has(variant.id) ? flagSaves.retry : undefined}
-              onFocus={() => setCurrentNumber(variant.number)}
-              onOpen={() => openVariant(variant)}
-            />
-          ))}
+      <div className={styles.body}>
+        <RoundNotes summary={round.summary} personNote={round.personNote} />
+        <div className={styles.main}>
+          {flagWrites.state.status === "failed" ? (
+            <p className={styles.fault} role="alert">
+              Not flagged. {flagWrites.state.error.message}
+            </p>
+          ) : null}
+          {shownVariants.length === 0 ? (
+            <EmptyFilter filter={filter} hasAnyVariant={variants.length > 0} />
+          ) : (
+            <div className={styles.grid} ref={gridRef}>
+              {shownVariants.map((variant) => (
+                <VariantTile
+                  key={variant.id}
+                  data-variant-number={variant.number}
+                  variantId={formatVariantLabel(variant.number)}
+                  state="done"
+                  src={variant.artwork.imageUrl}
+                  aspectRatio={`${round.inputs.brief.canvas.widthPx} / ${round.inputs.brief.canvas.heightPx}`}
+                  markCount={markCountByVariant.get(variant.id) ?? 0}
+                  isSelected={variant.id === current?.id}
+                  // A rendering round takes no flags, so its tiles have no controls.
+                  flag={round.status === "rendering" ? undefined : (flagByVariant.get(variant.id) ?? null)}
+                  isFlagLocked={!canFlag}
+                  onFlag={(flag) => toggleFlag(variant, flag)}
+                  onRetryFlagSave={flagSaves.failedVariantIds.has(variant.id) ? flagSaves.retry : undefined}
+                  onFocus={() => setCurrentNumber(variant.number)}
+                  onOpen={() => openVariant(variant)}
+                />
+              ))}
+            </div>
+          )}
         </div>
-      )}
+      </div>
       <p className={styles.hint}>
         <Kbd>←↑↓→</Kbd> move
         {canFlag ? (
@@ -160,21 +164,33 @@ function RoundNotes({ summary, personNote }: { summary: string | null; personNot
     return null;
   }
   return (
-    <div className={styles.notes}>
+    <aside className={styles.notes} aria-label="Round notes">
       {summary ? (
-        <p>
+        <section className={styles.note}>
           <span className={styles.noteLabel}>AGENT</span>
-          {summary}
-        </p>
+          {paragraphsOf(summary).map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
+        </section>
       ) : null}
       {personNote ? (
-        <p>
+        <section className={styles.note}>
           <span className={styles.noteLabel}>YOUR NOTE</span>
-          {personNote}
-        </p>
+          {paragraphsOf(personNote).map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
+        </section>
       ) : null}
-    </div>
+    </aside>
   );
+}
+
+/** A note's paragraphs: its lines, without the empty ones. */
+function paragraphsOf(note: string): string[] {
+  return note
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
 }
 
 function describeRoundState(status: Round["status"], variantCount: number): string {
