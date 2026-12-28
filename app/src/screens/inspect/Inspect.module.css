@@ -391,7 +391,8 @@
 .popoverRow > .textAction,
 .popoverRow > .rowActions,
 .popoverRow > .noteEditor {
-  margin: -4px 14px 6px;
+  /* Clear of the rating line's divider above and the row's own below. */
+  margin: 8px 14px;
 }
 
 .allCategories {
