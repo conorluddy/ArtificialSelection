@@ -1,0 +1,76 @@
+.dialog {
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  padding: 20px;
+  border: 1px solid var(--sel-line-panel);
+  border-radius: 3px;
+  background: var(--sel-ground);
+  color: var(--sel-text-primary);
+  overflow: auto;
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 60%);
+}
+
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.heading {
+  margin: 0;
+  font-family: var(--font-sel-mono);
+  font-size: var(--sel-font-size-label);
+  font-weight: 400;
+  letter-spacing: var(--sel-tracking-label);
+  color: var(--sel-text-secondary);
+}
+
+.image {
+  display: block;
+  max-width: 100%;
+  max-height: 180px;
+  margin: 0 auto;
+  border-radius: 2px;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.hint {
+  margin: 0;
+  font-family: var(--font-sel-mono);
+  font-size: var(--sel-font-size-label);
+  letter-spacing: var(--sel-tracking-label);
+  color: var(--sel-text-tertiary);
+}
+
+.status {
+  margin: 0;
+  color: var(--sel-text-primary);
+}
+
+.fault {
+  margin: 0;
+  font-size: var(--sel-font-size-hint);
+  color: var(--sel-signal-negative, var(--sel-text-primary));
+}
+
+.link {
+  font-family: var(--font-sel-mono);
+  font-size: var(--sel-font-size-label);
+  letter-spacing: var(--sel-tracking-label);
+  color: var(--sel-text-primary);
+}

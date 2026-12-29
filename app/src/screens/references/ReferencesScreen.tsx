@@ -29,7 +29,13 @@ export function ReferencesScreen({ route, navigate }: ScreenProps<"references">)
       if (!workspace.ok) {
         return workspace;
       }
-      return rounds.ok ? succeed({ workspace: workspace.value, rounds: rounds.value }) : rounds;
+      if (!rounds.ok) {
+        return rounds;
+      }
+      // Every variant, to name a reference that was one and link back to it.
+      const listed = await Promise.all(rounds.value.map((round) => repository.listVariants(round.id)));
+      const variants = listed.flatMap((variantsOfRound) => (variantsOfRound.ok ? variantsOfRound.value : []));
+      return succeed({ workspace: workspace.value, rounds: rounds.value, variants });
     },
     [workspaceId],
   );
@@ -50,7 +56,7 @@ export function ReferencesScreen({ route, navigate }: ScreenProps<"references">)
       </ScreenFrame>
     );
   }
-  const { workspace, rounds } = query.value;
+  const { workspace, rounds, variants } = query.value;
   return (
     <ScreenFrame
       title={TITLE}
@@ -72,6 +78,8 @@ export function ReferencesScreen({ route, navigate }: ScreenProps<"references">)
           <SessionReferences
             references={workspace.references}
             rounds={rounds}
+            variants={variants}
+            navigate={navigate}
             focusedReferenceId={route.referenceId}
           />
         </section>

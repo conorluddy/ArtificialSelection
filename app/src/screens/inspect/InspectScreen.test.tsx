@@ -484,6 +484,76 @@ describe("InspectScreen on a judged round", () => {
 
 const SHEET_ROUTE: Route = { name: "sheet", workspaceId: "demo", roundId: "02" };
 
+describe("using a variant as a reference", () => {
+  const stored = (client: Awaited<ReturnType<typeof renderInspect>>["client"]) =>
+    client.sessions.get("demo")?.session.references?.references ?? [];
+
+  test("Use as reference adds the variant with the person's role and note, named by round and variant", async () => {
+    const { client } = await renderInspect("02", "02-v01");
+    fireEvent.click(await screen.findByRole("button", { name: "Use R2 V-01 as reference" }));
+    const dialog = screen.getByRole("dialog", { name: "Use R2 V-01 as reference" });
+    fireEvent.change(within(dialog).getByLabelText("Your note"), {
+      target: { value: "This layout, for the label rounds" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "FIXED" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "ADD REFERENCE" }));
+
+    expect(await within(dialog).findByText(/R2 V-01 is now a reference/)).toBeTruthy();
+    expect(stored(client)[1]).toMatchObject({
+      id: "r02-v01",
+      role: "fixed",
+      note: "This layout, for the label rounds",
+      provenance: { kind: "variant", session: "demo", round: 2, variant_id: "v01" },
+    });
+    expect(
+      within(dialog)
+        .getByRole("link", { name: /OPEN IT IN REFERENCES/ })
+        .getAttribute("href"),
+    ).toBe("/w/demo/references/r02-v01");
+  });
+
+  test("a variant that is already a reference stores nothing new and says so", async () => {
+    const { client } = await renderInspect("02", "02-v01");
+    for (const _attempt of [1, 2]) {
+      fireEvent.click(await screen.findByRole("button", { name: "Use R2 V-01 as reference" }));
+      fireEvent.click(screen.getByRole("button", { name: "ADD REFERENCE" }));
+      await screen.findByRole("status");
+      if (_attempt === 1) {
+        fireEvent.click(screen.getByRole("button", { name: "DONE" }));
+      }
+    }
+    expect(screen.getByText(/R2 V-01 is already a reference/)).toBeTruthy();
+    expect(stored(client)).toHaveLength(2);
+  });
+
+  test("keys pressed in the dialog do not reach the screen behind it", async () => {
+    const { client, navigate } = await renderInspect("02", "02-v01");
+    fireEvent.click(await screen.findByRole("button", { name: "Use R2 V-01 as reference" }));
+    const dialog = screen.getByRole("dialog", { name: "Use R2 V-01 as reference" });
+    const guide = within(dialog).getByRole("button", { name: "GUIDE" });
+    fireEvent.keyDown(guide, { key: "x" });
+    fireEvent.keyDown(guide, { key: "Escape" });
+    fireEvent.keyDown(guide, { key: "ArrowRight" });
+    expect(navigate).not.toHaveBeenCalled();
+    expect(client.putLog).toHaveLength(0);
+    fireEvent.click(within(dialog).getByRole("button", { name: "CANCEL" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  test("a judged round's variant can be used too", async () => {
+    const { client } = await renderInspect("01", "01-v02");
+    fireEvent.click(await screen.findByRole("button", { name: "Use R1 V-02 as reference" }));
+    fireEvent.click(screen.getByRole("button", { name: "ADD REFERENCE" }));
+    await screen.findByText(/R1 V-02 is now a reference/);
+    expect(stored(client)[1]?.provenance).toEqual({
+      kind: "variant",
+      session: "demo",
+      round: 1,
+      variant_id: "v02",
+    });
+  });
+});
+
 async function renderInspect(
   roundId: string,
   variantId: string,

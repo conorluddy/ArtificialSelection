@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Reference, Round } from "../domain/studio.types";
+import type { Reference, Round, Variant } from "../domain/studio.types";
 import { RouteLink } from "../routing/RouteLink";
 import type { Navigate } from "../routing/useRoute";
 import { AddReference } from "./AddReference";
@@ -16,6 +16,9 @@ export interface SessionReferencesProps {
   rounds: readonly Round[];
   /** Brought into view and marked when the page opens: the reference a thumbnail led here from. */
   focusedReferenceId?: string | undefined;
+  /** The session's variants, to name a reference that was one by its number on the sheet and link to it. */
+  variants?: readonly Variant[] | undefined;
+  navigate: Navigate;
 }
 
 /**
@@ -23,7 +26,13 @@ export interface SessionReferencesProps {
  * Grouped: fixed ones appear unaltered in every variant, guides steer the look, retired ones are kept but no
  * longer followed. Each opens at full size over the list, which stays where it was scrolled to.
  */
-export function SessionReferences({ references, rounds, focusedReferenceId }: SessionReferencesProps) {
+export function SessionReferences({
+  references,
+  rounds,
+  focusedReferenceId,
+  variants = [],
+  navigate,
+}: SessionReferencesProps) {
   const [openReferenceId, setOpenReferenceId] = useState<string | null>(null);
   // The reference an add turned out to be already: marked in the list in place of the one the address names.
   const [existingReferenceId, setExistingReferenceId] = useState<string | null>(null);
@@ -44,6 +53,8 @@ export function SessionReferences({ references, rounds, focusedReferenceId }: Se
                   key={reference.id}
                   reference={reference}
                   rounds={rounds}
+                  variants={variants}
+                  navigate={navigate}
                   isFocused={reference.id === markedId}
                   onOpen={() => setOpenReferenceId(reference.id)}
                 />

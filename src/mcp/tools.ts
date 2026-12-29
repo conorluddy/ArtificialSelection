@@ -286,7 +286,7 @@ function nextStep(latest: { number: number; status: string } | undefined, issueC
     return "This session folder has problems, listed in issues with a suggested fix for each. Fix them before going on; the tools refuse to write to an invalid session.";
   }
   if (!latest) {
-    return "Next: add_reference for any files the person gave you, read them, then start_round.";
+    return "Next: add_reference for every image file the person has shown you so far in this conversation, with their own words about it as the note. If something they showed is not a file you can add, tell them, and say they can drop or paste it on the review page (Brief and references). Read the references, then start_round.";
   }
   if (latest.status === "rendering") {
     return `Round ${latest.number} is still rendering. Next: add its remaining variants with add_variant, then ready_round.`;

@@ -39,6 +39,14 @@ describe("ContactSheetScreen", () => {
     expect(screen.queryByRole("list", { name: "References" })).toBeNull();
   });
 
+  test("the selected design can be made a reference from the sheet", async () => {
+    const { client } = await renderSheet("02");
+    fireEvent.click(await screen.findByRole("button", { name: "Use R2 V-01 as reference" }));
+    fireEvent.click(screen.getByRole("button", { name: "ADD REFERENCE" }));
+    await screen.findByText(/R2 V-01 is now a reference/);
+    expect(client.sessions.get(DEMO_SESSION_ID)?.session.references?.references[1]?.id).toBe("r02-v01");
+  });
+
   test("the header links to the brief and references and says how many references there are", async () => {
     await renderSheet("01");
     const link = await screen.findByRole("link", { name: "Brief and references, 1 reference" });

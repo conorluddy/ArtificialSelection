@@ -64,7 +64,7 @@ export function SessionScreen({ route, navigate }: ScreenProps<"session">) {
           The agent has the brief and is preparing the first round. Designs appear here as they are rendered.
         </StatusMessage>
         <BriefSummary brief={brief} />
-        <SessionReferences references={references} rounds={[]} />
+        <SessionReferences references={references} rounds={[]} navigate={navigate} />
       </GlassPanel>
     </ScreenFrame>
   );

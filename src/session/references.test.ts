@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { validateSession } from "./readSession.js";
-import { addPageReference, addReference, editReference } from "./references.js";
+import { addPageReference, addReference, addVariantReference, editReference } from "./references.js";
 import { ensureSession } from "./sessionOperations.js";
 import { contextFor, createTemporaryRoot, rootWithDemoSession, solidPng } from "./testing.js";
 
@@ -339,5 +339,55 @@ describe("the person's edits from the review page", () => {
     expect(again.ok && again.value.kept[0]).toMatch(/^retired:/);
     expect(manifest().references[0]).toMatchObject({ note: null });
     expect(manifest().references[0].retired_at).toBeTruthy();
+  });
+});
+
+describe("using a variant as a reference from the review page", () => {
+  test("the variant's image is copied byte for byte and recorded as that round and variant", () => {
+    const { root, session } = rootWithDemoSession();
+    const added = addVariantReference(contextFor(root), "demo", { round: 1, variant_id: "v02" });
+    expect(added).toMatchObject({
+      ok: true,
+      value: {
+        created: true,
+        reference: {
+          id: "r01-v02",
+          file: "r01-v02.png",
+          role: "guide",
+          note: null,
+          provenance: { kind: "variant", session: "demo", round: 1, variant_id: "v02" },
+          set_on_page: ["role"],
+        },
+      },
+    });
+    expect(readFileSync(join(session, "references/r01-v02.png"))).toEqual(
+      readFileSync(join(session, "rounds/01/variants/v02.png")),
+    );
+    expect(validateSession(session)).toEqual([]);
+  });
+
+  test("the same variant twice, or by the agent's path afterwards, is one reference", () => {
+    const { root, session } = rootWithDemoSession();
+    const context = contextFor(root);
+    addVariantReference(context, "demo", { round: 1, variant_id: "v02" });
+    expect(addVariantReference(context, "demo", { round: 1, variant_id: "v02" })).toMatchObject({
+      ok: true,
+      value: { created: false, reference: { id: "r01-v02" } },
+    });
+    expect(
+      addReference(context, "demo", { file: join(session, "rounds/01/variants/v02.png") }),
+    ).toMatchObject({ ok: true, value: { created: false, reference: { id: "r01-v02" } } });
+  });
+
+  test("an unknown variant and a malformed request are refused", () => {
+    const { root } = rootWithDemoSession();
+    expect(addVariantReference(contextFor(root), "demo", { round: 1, variant_id: "v99" })).toMatchObject({
+      ok: false,
+      error: { code: "STUDIO_VARIANT_UNKNOWN" },
+    });
+    expect(addVariantReference(contextFor(root), "demo", { round: "one" })).toMatchObject({
+      ok: false,
+      error: { code: "INVALID_ARGUMENT" },
+    });
   });
 });

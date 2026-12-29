@@ -108,7 +108,7 @@ function ReferencesLink({ workspaceId, navigate }: { workspaceId: WorkspaceId; n
           : `Brief and references, ${references} ${references === 1 ? "reference" : "references"}`
       }
     >
-      BRIEF & REFERENCES{references === null ? "" : ` · ${references}`}
+      {references === null ? "BRIEF" : `BRIEF · ${references} ${references === 1 ? "REF" : "REFS"}`}
     </RouteLink>
   );
 }

@@ -10,7 +10,7 @@ export const SERVER_INSTRUCTIONS = `Artificial Selection is a review surface for
 
 The loop:
 1. open_session with a session name and a brief (title, direction, required_copy, canvas). It returns the review URL. Call it with only the name to reopen a session.
-2. add_reference for each file the person gave you. Read the references before choosing a look. The person can also add, change and retire references on the review page at any time: start_round returns every one in use, and get_feedback what changed.
+2. add_reference for every image file the person has shown you in this conversation so far, each with their own words about it as the note. If something they showed is not a file you can add, tell them, and point them to the review page, where they can drop or paste it. Read the references before choosing a look. The person can also add, change and retire references on the review page at any time: start_round returns every one in use, and get_feedback what changed.
 3. start_round. It returns the folder for this round's images and how many to make.
 4. Render each variant at exactly the canvas size, with the required copy verbatim, then add_variant for each.
 5. Look at every variant at full size, fix what fails, then ready_round with a summary of what changed and why.
@@ -24,7 +24,7 @@ Everything is kept in the session folder. Write images into a round's variants f
 
 export const TOOL_DESCRIPTIONS = {
   open_session:
-    "Create a design session from a brief, or reopen an existing one by name. Call this first: when the person wants design directions for a brief, or wants to continue an earlier session. Returns the session folder, the review URL to give the person, the person's categories and where the session stands. Safe to repeat: the same name and brief change nothing; a different brief for an existing name is refused.",
+    "Create a design session from a brief, or reopen an existing one by name. Call this first: when the person wants design directions for a brief, or wants to continue an earlier session. Returns the session folder, the review URL to give the person, the person's categories and where the session stands. Safe to repeat: the same name and brief change nothing; a different brief for an existing name is refused. Straight after it, add every image file the person has already shown you with add_reference.",
   add_reference:
     "Copy a reference file the person gave you (a logo, a palette, an example they like) into the session. role is `fixed` when it must appear unaltered in every variant, `guide` when it only steers the look. note is the person's own words about it, verbatim; never put your own observations there. Call it again with the same file to record their note later. A note or role the person set on the review page is kept, and a reference they retired stays retired: the result says so in `kept`. A path that is a variant's image is recorded as that variant. Ask the person for a missing reference rather than inventing one.",
   start_round:

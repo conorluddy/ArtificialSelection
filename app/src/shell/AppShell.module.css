@@ -122,6 +122,7 @@
   letter-spacing: var(--sel-tracking-label);
   color: var(--sel-text-secondary);
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .topBarLink:hover {

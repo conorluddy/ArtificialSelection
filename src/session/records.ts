@@ -96,6 +96,12 @@ export const referenceEditSchema = z.strictObject({
   retired: z.boolean(),
 });
 
+/** What the review page sends to make a variant of this session a reference. */
+export const variantReferenceSchema = z.strictObject({
+  round: z.int().min(1).max(99),
+  variant_id: z.string().regex(VARIANT_ID_PATTERN),
+});
+
 export const referenceManifestSchema = z.strictObject({
   schema_version: schemaVersion,
   references: z.array(referenceEntrySchema),

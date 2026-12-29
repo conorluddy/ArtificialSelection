@@ -1,9 +1,12 @@
 import { Button, Segmented, Textarea } from "@ui";
 import { useEffect, useRef, useState } from "react";
-import type { Reference, Round } from "../domain/studio.types";
+import type { Reference, Round, Variant } from "../domain/studio.types";
+import { RouteLink } from "../routing/RouteLink";
+import type { Navigate } from "../routing/useRoute";
 import { formatDayMonthTime } from "../screens/history/formatDate";
 import { useStudioServices } from "../services/StudioServices";
 import { useStudioMutation } from "../services/useStudioMutation";
+import { roundDirectoryOf, variantIdOf } from "../session/sessionMapping";
 import styles from "./References.module.css";
 import { describeArrival, describeFirstRound, describeReference } from "./referenceLabels";
 
@@ -12,6 +15,8 @@ import { describeArrival, describeFirstRound, describeReference } from "./refere
 export interface ReferenceCardProps {
   reference: Reference;
   rounds: readonly Round[];
+  variants: readonly Variant[];
+  navigate: Navigate;
   /** Brought into view and marked. */
   isFocused: boolean;
   onOpen(): void;
@@ -26,7 +31,14 @@ export const ROLE_OPTIONS = [
  * One reference: its image, the person's note in full, when and how it arrived and which round first had it.
  * The person edits the note and the role here, and retires or restores it; each applies from the next round.
  */
-export function ReferenceCard({ reference, rounds, isFocused, onOpen }: ReferenceCardProps) {
+export function ReferenceCard({
+  reference,
+  rounds,
+  variants,
+  navigate,
+  isFocused,
+  onOpen,
+}: ReferenceCardProps) {
   const { repository } = useStudioServices();
   const mutation = useStudioMutation();
   const [isEditing, setIsEditing] = useState(false);
@@ -38,6 +50,7 @@ export function ReferenceCard({ reference, rounds, isFocused, onOpen }: Referenc
     }
   }, [isFocused]);
 
+  const sourceVariant = variantOf(reference, repository.sessionId, variants);
   const isSaving = mutation.state.status === "saving";
   const setRetired = (isRetired: boolean) =>
     void mutation.run((repo) =>
@@ -72,7 +85,26 @@ export function ReferenceCard({ reference, rounds, isFocused, onOpen }: Referenc
             <p className={styles.label}>NO NOTE</p>
           )}
           <p className={styles.label}>
-            ADDED {formatDayMonthTime(reference.addedAt)} · {describeArrival(reference, repository.sessionId)}
+            ADDED {formatDayMonthTime(reference.addedAt)} ·{" "}
+            {sourceVariant ? (
+              <>
+                A VARIANT ·{" "}
+                <RouteLink
+                  className={styles.sourceLink}
+                  to={{
+                    name: "inspect",
+                    workspaceId: repository.sessionId,
+                    roundId: sourceVariant.roundId,
+                    variantId: sourceVariant.id,
+                  }}
+                  navigate={navigate}
+                >
+                  {variantName(reference, sourceVariant)}
+                </RouteLink>
+              </>
+            ) : (
+              describeArrival(reference, repository.sessionId)
+            )}
           </p>
           <p className={styles.label}>{describeFirstRound(reference, rounds)}</p>
           <div className={styles.actions}>
@@ -117,6 +149,26 @@ export function ReferenceCard({ reference, rounds, isFocused, onOpen }: Referenc
 }
 
 // === PRIVATE HELPERS ===
+
+/** The variant of this session a reference was made from, when it is still there. */
+function variantOf(
+  reference: Reference,
+  sessionId: string,
+  variants: readonly Variant[],
+): Variant | undefined {
+  const { provenance } = reference;
+  if (provenance.kind !== "variant" || provenance.session !== sessionId) {
+    return undefined;
+  }
+  const id = variantIdOf(roundDirectoryOf(provenance.round), provenance.variantFileId);
+  return variants.find((variant) => variant.id === id);
+}
+
+/** "R2 V-03", as the variant is named everywhere else. */
+function variantName(reference: Reference, variant: Variant): string {
+  const round = reference.provenance.kind === "variant" ? reference.provenance.round : 0;
+  return `R${round} V-${String(variant.number).padStart(2, "0")}`;
+}
 
 /** The note and the role of one reference. The draft is kept when a save fails, so the person can retry. */
 function ReferenceEditForm({ reference, onClose }: { reference: Reference; onClose(): void }) {

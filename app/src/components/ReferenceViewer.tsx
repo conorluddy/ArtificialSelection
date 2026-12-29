@@ -1,6 +1,7 @@
 import { Button, Segmented } from "@ui";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import styles from "./ReferenceViewer.module.css";
+import { useModalDialog } from "./useModalDialog";
 
 // === TYPES ===
 
@@ -22,26 +23,8 @@ export interface ReferenceViewerProps {
  * focus stays inside it, Escape closes it and focus goes back to what opened it.
  */
 export function ReferenceViewer({ imageUrl, label, title, onClose }: ReferenceViewerProps) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const dialogRef = useModalDialog();
   const [zoomMode, setZoomMode] = useState<ZoomMode>("fit");
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    const opener = document.activeElement;
-    if (dialog && !dialog.open) {
-      // No showModal where there is no layout (tests): the dialog is shown in place.
-      if (typeof dialog.showModal === "function") {
-        dialog.showModal();
-      } else {
-        dialog.setAttribute("open", "");
-      }
-    }
-    return () => {
-      if (opener instanceof HTMLElement) {
-        opener.focus();
-      }
-    };
-  }, []);
 
   return (
     <dialog

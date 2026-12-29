@@ -177,3 +177,7 @@
   max-height: 240px;
   border-radius: 2px;
 }
+
+.sourceLink {
+  color: var(--sel-text-primary);
+}
