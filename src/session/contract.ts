@@ -139,6 +139,10 @@ export const VARIANT_IMAGE_PATTERN = /^variants\/[A-Za-z0-9][A-Za-z0-9._-]{0,127
 
 /** An image attached to a note, inside the round's attachments folder: the sha256 of its bytes, then its format. */
 export const ATTACHMENT_FILE_PATTERN = /^[0-9a-f]{64}\.(png|jpg|webp)$/;
+/** The file name of an attachment with this content: sending the same image twice gives the same name. */
+export function attachmentFileName(sha256: string, format: "png" | "jpeg" | "webp"): string {
+  return `${sha256}.${format === "jpeg" ? "jpg" : format}`;
+}
 export const MAX_ATTACHMENTS_PER_JUDGMENT = 4;
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 

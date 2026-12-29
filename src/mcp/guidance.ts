@@ -34,7 +34,7 @@ export const TOOL_DESCRIPTIONS = {
   ready_round:
     "Finish the round and hand it to the person. Call it once every variant is added and you have looked at each at full size. summary says what changed since the last round, why, and why this many variants; the person reads it beside the designs, so write short paragraphs with a line break between them, one per point. Validates the whole round; if it reports problems, fix them and call it again.",
   get_feedback:
-    "Read the person's judgments on the latest round. Call it after ready_round and after telling the person the review URL. Waits up to wait_seconds for them to press Send to agent, then returns either their judgments with a crop of each marked region, flags (the whole designs they picked or rejected), next_direction (how widely they asked the next round to explore, or null) and how to act on them, or status `pending`. Pending is normal: call again, or stop and wait for the person to say they have sent it.",
+    "Read the person's judgments on the latest round. Call it after ready_round and after telling the person the review URL. Waits up to wait_seconds for them to press Send to agent, then returns either their judgments with a crop of each marked region and the path of each image they attached to a note, flags (the whole designs they picked or rejected), next_direction (how widely they asked the next round to explore, or null) and how to act on them, or status `pending`. Pending is normal: call again, or stop and wait for the person to say they have sent it.",
   list_sessions:
     "List the design sessions under this server's root, newest first, with each one's latest round and its status. Use it when the person refers to an earlier session, or to find a name to reopen.",
 } as const;
@@ -77,6 +77,7 @@ export function feedbackGuidance(input: {
     : "Spend the round's exploratory variants here, on new directions with an empty responds_to.";
   const rules = `Acting on these judgments in the next round:
 - Act on every note, whether or not its judgment carries a rating. A note says what the person wants changed or kept in that region: do it, and cite the judgment's id in that variant's responds_to. Rated 0 means a note with no rating, not a judgment to pass over.
+- A judgment may carry attachments: images the person put beside its note, each with the path of the file. Open every one before acting on that judgment. It is their reference for that region under that judgment's category: "more like this" for the aspect the category and the note name, not for everything in the picture. Draw on it; do not copy it or paste it into the design. It ranks with the note it sits beside, and where the two disagree the note's words win. A judgment with images and no note still asks for a change: move that region towards them.
 - A hex colour code in a note (#1E4FBF) is an exact value the person chose. Use it as written; do not swap it for a near colour from your palette.
 - Rated 4 or 5: keep that choice (layout, type, palette) and vary one thing around it. Cite the judgment's id in that variant's responds_to.
 - Rated 1 or 2: change what the note or category names, and do not carry that trait forward. Cite the id.

@@ -31,6 +31,8 @@ export interface LoadedRound {
   judgments: JudgmentsRecord | undefined;
   /** Every file under the round folder, relative to it, e.g. variants/v01.png. */
   files: ReadonlySet<string>;
+  /** Each file directly inside attachments/, by name, with its sha256. */
+  attachmentFiles: ReadonlyMap<string, string>;
 }
 
 export interface LoadedVariant {
@@ -73,4 +75,6 @@ export type SessionIssueCode =
   | "STUDIO_JUDGMENTS_EARLY"
   | "STUDIO_JUDGMENTS_LOCK"
   | "STUDIO_JUDGMENTS_REFERENCE"
-  | "STUDIO_JUDGMENTS_DUPLICATE";
+  | "STUDIO_JUDGMENTS_DUPLICATE"
+  | "STUDIO_ATTACHMENT_MISSING"
+  | "STUDIO_ATTACHMENT_CHANGED";

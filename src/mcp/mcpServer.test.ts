@@ -565,6 +565,77 @@ describe("flags on whole variants", () => {
   });
 });
 
+describe("images attached to a note", () => {
+  test("an image the person attached reaches the agent as a file it can open, with what to do with it", async () => {
+    const session = "attached-poster";
+    const opened = await agent.call<{ url: string }>("open_session", { session, brief: BRIEF });
+    const started = await agent.call<{ variants_path: string }>("start_round", { session });
+    await agent.call("add_variant", {
+      session,
+      image_path: render(join(started.data.variants_path, "v01.png"), 40),
+      tool: "svg",
+    });
+    await agent.call("ready_round", { session, summary: "One layout." });
+    const base = `${new URL(opened.data.url).origin}/__selection/sessions/${session}/rounds/01`;
+    const image = solidPng(30, 20, [20, 60, 200]);
+    const uploaded = await fetch(`${base}/attachments`, {
+      method: "POST",
+      headers: { [WRITE_HEADER]: "1", "content-type": "image/png" },
+      body: new Uint8Array(image),
+    });
+    expect(uploaded.status).toBe(200);
+    const attachment = (await uploaded.json()) as { file: string; width_px: number; height_px: number };
+
+    const headers = { [WRITE_HEADER]: "1", "content-type": "application/json" };
+    const at = "2026-12-02T10:00:00.000Z";
+    const judgments = {
+      schema_version: "1.4.0",
+      round: 1,
+      locked: false,
+      regions: [
+        {
+          id: "m1",
+          variant_id: "v01",
+          number: 1,
+          rect: { x_px: 2, y_px: 2, width_px: 20, height_px: 10 },
+          element_label: null,
+          created_at: at,
+        },
+      ],
+      judgments: [
+        {
+          id: "j1",
+          region_id: "m1",
+          rating: 0,
+          note: "This blue, #1E4FBF",
+          category: { id: "colour", name: "Colour", guidance: "Look at palette." },
+          attachments: [attachment],
+          created_at: at,
+          updated_at: at,
+        },
+        { id: "j2", region_id: "m1", rating: 4, note: null, category: null, created_at: at, updated_at: at },
+      ],
+      flags: [],
+    };
+    const put = await fetch(`${base}/judgments`, { method: "PUT", headers, body: JSON.stringify(judgments) });
+    expect(put.status).toBe(200);
+    expect((await fetch(`${base}/judge`, { method: "POST", headers, body: "{}" })).status).toBe(200);
+
+    const feedback = await agent.call<{
+      judgments: { judgments: { id: string; attachments?: { path: string; width_px: number }[] }[] };
+    }>("get_feedback", { session });
+    const [noted, plain] = feedback.data.judgments.judgments;
+    expect(noted?.attachments).toEqual([
+      { ...attachment, path: expect.stringContaining("/rounds/01/attachments/") },
+    ]);
+    expect(readFileSync(noted?.attachments?.[0]?.path ?? "")).toEqual(image);
+    expect(plain).not.toHaveProperty("attachments");
+    expect(feedback.guidance).toMatch(/Open every one before acting on that judgment/);
+    expect(feedback.guidance).toMatch(/do not copy it or paste it into the design/);
+    expect(feedback.guidance).toMatch(/hex colour code in a note.*exact value/);
+  });
+});
+
 describe("starting in the wrong place", () => {
   test("a reopened server continues a session from the files alone", async () => {
     const { root: demoRoot } = rootWithDemoSession();

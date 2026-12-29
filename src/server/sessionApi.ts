@@ -2,8 +2,11 @@ import { existsSync, type FSWatcher, readFileSync, realpathSync, statSync, watch
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, join, sep } from "node:path";
 import { API_PREFIX, WRITE_HEADER } from "../product.js";
+import { addAttachment } from "../session/attachments.js";
 import { putCategories } from "../session/categoryWrites.js";
 import {
+  ATTACHMENT_FILE_PATTERN,
+  MAX_ATTACHMENT_BYTES,
   ROUND_DIRECTION_IDS,
   ROUND_DIRECTORY_PATTERN,
   SAFE_FILE_NAME_PATTERN,
@@ -19,7 +22,7 @@ import { type StudioContext, sessionDirectoryFor } from "../session/sessionOpera
 
 // The session endpoints the review page uses: read the session folder, stream changes, record the person's
 // judgments. The agent writes variants through the MCP tools; this side only reads them and writes
-// judgments.json, round.json and categories.json.
+// judgments.json, round.json, categories.json and the images attached to notes.
 //
 //   GET  /__selection/sessions                                    every session, newest first
 //   GET  /__selection/sessions/:session                           brief, references, rounds, issues
@@ -31,10 +34,13 @@ import { type StudioContext, sessionDirectoryFor } from "../session/sessionOpera
 //   PUT  /__selection/sessions/:session/rounds/:NN/judgments      replace the round's judgments
 //   POST /__selection/sessions/:session/rounds/:NN/judge          send the round to the agent, with an
 //                                                                 optional person_note and direction
+//   POST /__selection/sessions/:session/rounds/:NN/attachments    store an image for a note; the body is
+//                                                                 the image's bytes
+//   GET  /__selection/sessions/:session/rounds/:NN/attachments/:file  an image attached to a note
 
 // === CONSTANTS ===
 
-const MAX_BODY_BYTES = 5 * 1024 * 1024;
+const MAX_JSON_BYTES = 5 * 1024 * 1024;
 const SSE_DEBOUNCE_MS = 150;
 const IMAGE_TYPES: Record<string, string> = {
   ".png": "image/png",
@@ -145,6 +151,22 @@ function routeRound(exchange: Exchange, sessionDirectory: string, roundName: str
   if ((action === "judgments" || action === "judge") && file === undefined) {
     return routeWrite(exchange, { sessionDirectory, roundDirectory, roundName }, action);
   }
+  if (action === SESSION_PATHS.attachments && file === undefined) {
+    return receiveBody(exchange, "POST", MAX_ATTACHMENT_BYTES, (bytes) =>
+      storeAttachment(exchange, { sessionDirectory, roundDirectory, roundName }, bytes),
+    );
+  }
+  // Only a name an upload could have produced is served, so nothing else put in the folder is.
+  const isAttachment =
+    action === SESSION_PATHS.attachments && file !== undefined && ATTACHMENT_FILE_PATTERN.test(file);
+  if (isAttachment && extra.length === 0 && isGet) {
+    return serveImage(exchange, sessionDirectory, [
+      SESSION_PATHS.rounds,
+      roundName,
+      SESSION_PATHS.attachments,
+      file,
+    ]);
+  }
   sendProblem(exchange, 404, "NOT_FOUND", "Unknown session path.");
 }
 
@@ -158,32 +180,60 @@ function routeWrite(
   );
 }
 
-/** Every write: checks the method and the write header, reads a JSON body, then runs `write` with it. */
+/** A write with a JSON body: `write` runs with the parsed document. */
 function receiveWrite(exchange: Exchange, expectedMethod: "PUT" | "POST", write: (body: unknown) => void) {
+  receiveBody(exchange, expectedMethod, MAX_JSON_BYTES, (bytes) => {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(bytes.toString("utf8"));
+    } catch {
+      return sendProblem(exchange, 400, "INVALID_ARGUMENT", "The body must be JSON.");
+    }
+    write(parsed);
+  });
+}
+
+/** Every write: checks the method and the write header, reads a body of at most `maxBytes`, then runs `write` with it. */
+function receiveBody(
+  exchange: Exchange,
+  expectedMethod: "PUT" | "POST",
+  maxBytes: number,
+  write: (bytes: Buffer) => void,
+) {
   if (exchange.method !== expectedMethod) {
     return sendProblem(exchange, 405, "METHOD_NOT_ALLOWED", `Use ${expectedMethod}.`);
   }
   if (exchange.request.headers[WRITE_HEADER] !== "1") {
     return sendProblem(exchange, 403, "FORBIDDEN", `Missing ${WRITE_HEADER}: 1 header.`);
   }
-  readBody(exchange.request, (body) => {
-    if (body === undefined) {
-      return sendProblem(exchange, 413, "INVALID_ARGUMENT", "Request body too large.");
-    }
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(body);
-    } catch {
-      return sendProblem(exchange, 400, "INVALID_ARGUMENT", "The body must be JSON.");
+  readBody(exchange.request, maxBytes, (bytes) => {
+    if (bytes === undefined) {
+      const limit = `${Math.floor(maxBytes / (1024 * 1024))} MB`;
+      return sendProblem(exchange, 413, "INVALID_ARGUMENT", `Request body too large; the limit is ${limit}.`);
     }
     // This runs after the request handler has returned, so nothing above it catches what it throws.
     try {
-      write(parsed);
+      write(bytes);
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       sendProblem(exchange, 500, "STUDIO_SERVER_ERROR", `The write failed unexpectedly: ${reason}`, true);
     }
   });
+}
+
+/** Stores an image the person attached to a note, and answers with what a judgment needs to cite it. */
+function storeAttachment(
+  exchange: Exchange,
+  place: { sessionDirectory: string; roundDirectory: string; roundName: string },
+  bytes: Buffer,
+) {
+  // Read the round now, not when the request began: another request may have sent it while this body arrived.
+  const round = readRound(place.roundDirectory);
+  if (!round) {
+    return sendRoundMissing(exchange, place.roundName);
+  }
+  const stored = addAttachment({ ...place, round }, bytes);
+  return stored.ok ? sendJson(exchange, 200, stored.value) : sendError(exchange, stored.error);
 }
 
 function writeToRound(
@@ -310,19 +360,24 @@ function streamEvents(exchange: Exchange, directory: string, session: string): v
   });
 }
 
-function readBody(request: IncomingMessage, done: (body: string | undefined) => void): void {
+/** The whole request body, or undefined when it is over `maxBytes`. */
+function readBody(
+  request: IncomingMessage,
+  maxBytes: number,
+  done: (body: Buffer | undefined) => void,
+): void {
   const chunks: Buffer[] = [];
   let size = 0;
   let isTooLarge = false;
   request.on("data", (chunk: Buffer) => {
     size += chunk.length;
-    if (size > MAX_BODY_BYTES) {
+    if (size > maxBytes) {
       isTooLarge = true;
     } else {
       chunks.push(chunk);
     }
   });
-  request.on("end", () => done(isTooLarge ? undefined : Buffer.concat(chunks).toString("utf8")));
+  request.on("end", () => done(isTooLarge ? undefined : Buffer.concat(chunks)));
 }
 
 // === RESPONSES ===

@@ -81,7 +81,7 @@ function readSessionFolder(sessionDirectory: string): { session: LoadedSession; 
     brief: read(SESSION_PATHS.brief, sessionBriefSchema),
     references: read(SESSION_PATHS.referenceManifest, referenceManifestSchema),
     categories: read(SESSION_PATHS.categories, categoriesRecordSchema),
-    referenceFiles: hashReferenceFiles(join(sessionDirectory, SESSION_PATHS.references)),
+    referenceFiles: hashFiles(join(sessionDirectory, SESSION_PATHS.references)),
     rounds: roundDirectories
       .filter((name) => ROUND_DIRECTORY_PATTERN.test(name))
       .map((name) => readRound(sessionDirectory, name, issues)),
@@ -117,6 +117,7 @@ function readRound(sessionDirectory: string, name: string, issues: SessionIssue[
     files: new Set(
       listFilesRecursively(roundDirectory).map((path) => relative(roundDirectory, path).split(sep).join("/")),
     ),
+    attachmentFiles: hashFiles(join(roundDirectory, SESSION_PATHS.attachments)),
   };
 }
 
@@ -152,7 +153,8 @@ function readDocument<Schema extends z.ZodType>(
   return undefined;
 }
 
-function hashReferenceFiles(directory: string): Map<string, string> {
+/** Each file directly inside a folder, by name, with its sha256. */
+function hashFiles(directory: string): Map<string, string> {
   const hashes = new Map<string, string>();
   for (const name of listFiles(directory)) {
     hashes.set(name, sha256OfFile(join(directory, name)));

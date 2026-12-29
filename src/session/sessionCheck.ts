@@ -1,4 +1,5 @@
 import { roundDirectoryName, SESSION_ID_PATTERN, SESSION_PATHS } from "./contract.js";
+import type { JudgmentRecord } from "./records.js";
 import { maxVariantsFor } from "./roundStatus.js";
 import type { LoadedRound, LoadedSession, SessionIssue, SessionIssueCode } from "./session.types.js";
 
@@ -336,6 +337,7 @@ function judgmentIssues(loaded: LoadedRound): SessionIssue[] {
         ),
       );
     }
+    issues.push(...attachmentIssues(loaded, judgment, `/judgments/${index}/attachments`));
   });
   const flaggedVariantIds = new Set<string>();
   (judgments.flags ?? []).forEach((flag, index) => {
@@ -364,6 +366,39 @@ function judgmentIssues(loaded: LoadedRound): SessionIssue[] {
     }
   });
   return issues;
+}
+
+/** Every image a judgment cites is in the round's attachments folder and still has the content it is named for. */
+function attachmentIssues(loaded: LoadedRound, judgment: JudgmentRecord, path: string): SessionIssue[] {
+  const file = roundFile(loaded.directory, SESSION_PATHS.judgmentsFile);
+  const folder = `${SESSION_PATHS.rounds}/${loaded.directory}/${SESSION_PATHS.attachments}`;
+  return (judgment.attachments ?? []).flatMap((attachment, index) => {
+    const actual = loaded.attachmentFiles.get(attachment.file);
+    if (actual === undefined) {
+      return [
+        issue(
+          "STUDIO_ATTACHMENT_MISSING",
+          `Judgment "${judgment.id}" cites ${folder}/${attachment.file}, which does not exist.`,
+          file,
+          `${path}/${index}/file`,
+          "Put the image back, or remove it from the judgment's attachments.",
+        ),
+      ];
+    }
+    // The name is the sha256 of the content it was stored with, then the format.
+    if (!attachment.file.startsWith(`${actual}.`)) {
+      return [
+        issue(
+          "STUDIO_ATTACHMENT_CHANGED",
+          `${folder}/${attachment.file} no longer has the content it is named for.`,
+          file,
+          `${path}/${index}/file`,
+          "Restore the original image; the file name is the sha256 of its content.",
+        ),
+      ];
+    }
+    return [];
+  });
 }
 
 function roundFile(directory: string, name: string): string {

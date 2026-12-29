@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -13,7 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { API_PREFIX, WRITE_HEADER } from "../product.js";
-import { createTemporaryRoot, DEMO_FIXTURE_DIRECTORY } from "../session/testing.js";
+import { createTemporaryRoot, DEMO_FIXTURE_DIRECTORY, solidPng } from "../session/testing.js";
 import { startHttpServer } from "./httpServer.js";
 
 const appDirectory = mkdtempSync(join(tmpdir(), "selection-app-"));
@@ -265,6 +266,91 @@ describe("judgments and judge endpoints", () => {
     expect(JSON.parse(readFileSync(roundPath, "utf8")).next_direction).toBe("refine");
     expect((await judge("{}")).status).toBe(409);
     expect((await put("02", readJudgments("02"))).status).toBe(409);
+  });
+});
+
+describe("attachments endpoints", () => {
+  // Its own copy of the fixture, so the round is still ready whatever the tests above did.
+  const base = `${API_PREFIX}/sessions/attach`;
+  const directory = join(root, "selection/attach/rounds/02/attachments");
+  const png = solidPng(40, 30, [200, 30, 30]);
+  const upload = (
+    round: string,
+    body: Uint8Array | string,
+    headers: Record<string, string> = uploadHeaders,
+  ) =>
+    fetch(`${origin}${base}/rounds/${round}/attachments`, {
+      method: "POST",
+      headers,
+      // A copy over its own buffer, which is what fetch accepts as a body.
+      body: typeof body === "string" ? body : new Uint8Array(body),
+    });
+  const uploadHeaders = { [WRITE_HEADER]: "1", "content-type": "image/png" };
+  beforeAll(() => {
+    cpSync(DEMO_FIXTURE_DIRECTORY, join(root, "selection", "attach"), { recursive: true });
+  });
+
+  test("POST stores the image once, answers how to cite it, and GET serves it back", async () => {
+    const first = await upload("02", png);
+    expect(first.status).toBe(200);
+    const attachment = await first.json();
+    expect(attachment).toEqual({
+      file: expect.stringMatching(/^[0-9a-f]{64}\.png$/),
+      width_px: 40,
+      height_px: 30,
+    });
+    expect(await (await upload("02", png)).json()).toEqual(attachment);
+    expect(readdirSync(directory)).toEqual([attachment.file]);
+
+    const served = await get(`${base}/rounds/02/attachments/${attachment.file}`);
+    expect(served.status).toBe(200);
+    expect(served.headers.get("content-type")).toBe("image/png");
+    expect(Buffer.from(await served.arrayBuffer())).toEqual(png);
+  });
+
+  test("POST needs the write header and the POST method", async () => {
+    expect((await upload("02", png, { "content-type": "image/png" })).status).toBe(403);
+    const put = await fetch(`${origin}${base}/rounds/02/attachments`, {
+      method: "PUT",
+      headers: uploadHeaders,
+      body: new Uint8Array(png),
+    });
+    expect(put.status).toBe(405);
+  });
+
+  test("POST refuses what is not a PNG, JPEG or WebP, whatever it is called", async () => {
+    const before = readdirSync(directory);
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>';
+    for (const body of [svg, "plain text", ""]) {
+      const refused = await upload("02", body);
+      expect(refused.status).toBe(400);
+      expect((await refused.json()).error.code).toBe("STUDIO_ATTACHMENT_FORMAT");
+    }
+    expect(readdirSync(directory)).toEqual(before);
+  });
+
+  test("POST refuses an image over 10 MB with 413", async () => {
+    const before = readdirSync(directory);
+    const refused = await upload("02", Buffer.concat([png, Buffer.alloc(11 * 1024 * 1024)]));
+    expect(refused.status).toBe(413);
+    expect((await refused.json()).error.message).toContain("10 MB");
+    expect(readdirSync(directory)).toEqual(before);
+  });
+
+  test("POST refuses a judged round with 409", async () => {
+    const refused = await upload("01", png);
+    expect(refused.status).toBe(409);
+    expect((await refused.json()).error.code).toBe("STUDIO_JUDGMENTS_LOCKED");
+  });
+
+  test("GET serves only files an upload could have named", async () => {
+    writeFileSync(join(directory, "notes.png"), png);
+    writeFileSync(join(directory, `${"a".repeat(64)}.svg`), "<svg/>");
+    expect((await get(`${base}/rounds/02/attachments/notes.png`)).status).toBe(404);
+    expect((await get(`${base}/rounds/02/attachments/${"a".repeat(64)}.svg`)).status).toBe(404);
+    expect((await get(`${base}/rounds/02/attachments/${"b".repeat(64)}.png`)).status).toBe(404);
+    rmSync(join(directory, "notes.png"));
+    rmSync(join(directory, `${"a".repeat(64)}.svg`));
   });
 });
 

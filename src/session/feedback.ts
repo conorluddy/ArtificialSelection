@@ -2,7 +2,9 @@ import { watch } from "node:fs";
 import { join } from "node:path";
 import { SESSION_PATHS } from "./contract.js";
 import {
+  type AttachmentRecord,
   type FlagRecord,
+  type JudgmentRecord,
   type JudgmentsRecord,
   judgmentsRecordSchema,
   type RoundDirection,
@@ -21,6 +23,15 @@ import {
 
 // === TYPES ===
 
+/** An image the person attached to a note, with where the agent can open it. */
+export interface FeedbackAttachment extends AttachmentRecord {
+  /** Absolute path of the image. */
+  path: string;
+}
+
+/** A judgment as the agent receives it. `attachments` is absent when the person attached no image. */
+export type FeedbackJudgment = Omit<JudgmentRecord, "attachments"> & { attachments?: FeedbackAttachment[] };
+
 export interface JudgedFeedback {
   status: "judged";
   session: string;
@@ -33,7 +44,7 @@ export interface JudgedFeedback {
   next_direction: RoundDirection | null;
   judged_at: string;
   /** The regions the person marked and their judgments on them. */
-  judgments: Omit<JudgmentsRecord, "flags">;
+  judgments: Omit<JudgmentsRecord, "flags" | "judgments"> & { judgments: FeedbackJudgment[] };
   /** The person's verdict on whole variants: pick or reject. A variant not listed has no flag. */
   flags: FlagRecord[];
 }
@@ -78,10 +89,8 @@ export function readFeedback(context: StudioContext, session: string): Result<Fe
   if (latest.status === "ready") {
     return ok({ status: "pending", session, round: latest.number, waited_seconds: 0 });
   }
-  const judgmentsPath = join(
-    roundDirectoryFor(found.value.directory, latest.number),
-    SESSION_PATHS.judgmentsFile,
-  );
+  const roundDirectory = roundDirectoryFor(found.value.directory, latest.number);
+  const judgmentsPath = join(roundDirectory, SESSION_PATHS.judgmentsFile);
   const judgments = judgmentsRecordSchema.safeParse(readJson(judgmentsPath));
   if (!judgments.success) {
     return fail(
@@ -98,7 +107,10 @@ export function readFeedback(context: StudioContext, session: string): Result<Fe
     person_note: latest.person_note,
     next_direction: latest.next_direction ?? null,
     judged_at: latest.judged_at,
-    judgments: regionJudgments,
+    judgments: {
+      ...regionJudgments,
+      judgments: regionJudgments.judgments.map((judgment) => withAttachmentPaths(judgment, roundDirectory)),
+    },
     flags,
   });
 }
@@ -132,6 +144,20 @@ export async function waitForFeedback(
 }
 
 // === PRIVATE HELPERS ===
+
+function withAttachmentPaths(judgment: JudgmentRecord, roundDirectory: string): FeedbackJudgment {
+  const { attachments, ...rest } = judgment;
+  if (!attachments || attachments.length === 0) {
+    return rest;
+  }
+  return {
+    ...rest,
+    attachments: attachments.map((attachment) => ({
+      ...attachment,
+      path: join(roundDirectory, SESSION_PATHS.attachments, attachment.file),
+    })),
+  };
+}
 
 /** Resolves on a folder change, an abort, or after `ms`, whichever is first; the poll covers platforms where watching is unreliable. */
 function waitForChange(directory: string, ms: number, signal: AbortSignal | undefined): Promise<void> {
