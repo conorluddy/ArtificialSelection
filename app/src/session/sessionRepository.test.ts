@@ -285,7 +285,7 @@ describe("the session's categories", () => {
     const { services, client } = await openDemoServices();
     unwrap(await services.repository.saveCategory(newCategory));
     expect(storedIn(client)?.categories.map((category) => category.id)).toEqual([...DEFAULT_IDS, "pop"]);
-    expect(storedIn(client)?.schema_version).toBe("1.3.0");
+    expect(storedIn(client)?.schema_version).toBe("1.4.0");
     const order = ["pop", ...DEFAULT_IDS].map((id) => asId<CategoryId>(id));
     unwrap(await services.repository.updateWorkspace(DEMO_SESSION_ID, { categoryOrder: order }));
     expect(storedIn(client)?.categories.map((category) => category.id)).toEqual(order);

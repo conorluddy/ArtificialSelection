@@ -249,7 +249,7 @@ describe("judgments and judge endpoints", () => {
     });
     expect(readJudgments("02").locked).toBe(true);
     expect(JSON.parse(readFileSync(roundPath, "utf8"))).toMatchObject({
-      schema_version: "1.3.0",
+      schema_version: "1.4.0",
       next_direction: "refine",
     });
 

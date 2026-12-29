@@ -523,7 +523,7 @@ describe("flags on whole variants", () => {
     const headers = { [WRITE_HEADER]: "1", "content-type": "application/json" };
     const at = "2026-12-02T10:00:00.000Z";
     const judgments = {
-      schema_version: "1.3.0",
+      schema_version: "1.4.0",
       round: 1,
       locked: false,
       regions: [

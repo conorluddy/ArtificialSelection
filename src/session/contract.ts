@@ -9,6 +9,9 @@
 //   rounds/<NN>/variants/<id>.json   VariantRecord, beside its image
 //   rounds/<NN>/judgments.json       JudgmentsRecord: regions, judgments on them and flags on whole variants
 //                                    (written by the review page; locked once judged)
+//   rounds/<NN>/attachments/<sha256>.<png|jpg|webp>
+//                                    an image the person attached to a note, named by the sha256 of its bytes
+//                                    and cited by a judgment (written by the review page; locked once judged)
 //   rounds/<NN>/crops/<name>.png     a crop of each marked region; derived, not a record, safe to delete
 //
 // Field names are snake_case. Timestamps are ISO 8601 strings. The record shapes are in records.ts; this file
@@ -16,10 +19,12 @@
 
 /**
  * 1.1.0 added categories.json. 1.2.0 added next_direction to a judged round. 1.3.0 added flags to judgments.json.
+ * 1.4.0 added attachments to a judgment, and the round's attachments folder.
  * Any 1.x folder is read: one without categories.json has the default categories, a judged round without
- * next_direction has no direction, and a judgments.json without flags has none.
+ * next_direction has no direction, a judgments.json without flags has none, and a judgment without attachments
+ * has none.
  */
-export const SESSION_SCHEMA_VERSION = "1.3.0";
+export const SESSION_SCHEMA_VERSION = "1.4.0";
 export const DEFAULT_MAX_VARIANTS = 12;
 
 export const SESSION_PATHS = {
@@ -33,6 +38,7 @@ export const SESSION_PATHS = {
   variants: "variants",
   judgmentsFile: "judgments.json",
   crops: "crops",
+  attachments: "attachments",
 } as const;
 
 /**
@@ -130,6 +136,11 @@ export const VARIANT_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 export const SAFE_FILE_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 /** A variant's image, relative to the round folder; its name is a safe file name. */
 export const VARIANT_IMAGE_PATTERN = /^variants\/[A-Za-z0-9][A-Za-z0-9._-]{0,127}\.(png|jpg|jpeg|webp)$/;
+
+/** An image attached to a note, inside the round's attachments folder: the sha256 of its bytes, then its format. */
+export const ATTACHMENT_FILE_PATTERN = /^[0-9a-f]{64}\.(png|jpg|webp)$/;
+export const MAX_ATTACHMENTS_PER_JUDGMENT = 4;
+export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 
 /** rounds/01, rounds/02 … for a round number. */
 export function roundDirectoryName(roundNumber: number): string {
