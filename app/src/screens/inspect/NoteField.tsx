@@ -1,6 +1,7 @@
 import { Textarea } from "@ui";
 import { type FocusEvent, type SyntheticEvent, useRef } from "react";
 import styles from "./Inspect.module.css";
+import { pastedImages } from "./NoteImages";
 import { insertNoteColour } from "./noteColours";
 
 // === PUBLIC API ===
@@ -13,10 +14,15 @@ export interface NoteFieldProps {
   value: string;
   onValueChange: (value: string) => void;
   onBlur?: (event: FocusEvent<HTMLTextAreaElement>) => void;
+  /** Called with the images in a paste, e.g. a screenshot; pasted text still goes into the note. */
+  onPasteImages?: ((files: File[]) => void) | undefined;
 }
 
-/** The text of a note, with a swatch in its corner that puts an exact colour into it as a hex code. */
-export function NoteField({ label, value, onValueChange, onBlur }: NoteFieldProps) {
+/**
+ * The text of a note, with a swatch in its corner that puts an exact colour into it as a hex code. An image
+ * pasted here is handed on to be attached to the note.
+ */
+export function NoteField({ label, value, onValueChange, onBlur, onPasteImages }: NoteFieldProps) {
   // Where the cursor was when the text last had it. Opening the colour picker takes focus away.
   const selection = useRef<TextRange | null>(null);
   // The picker reports every colour passed over while it is open: the first lands at the cursor, the rest replace it.
@@ -46,21 +52,29 @@ export function NoteField({ label, value, onValueChange, onBlur }: NoteFieldProp
           onValueChange(text);
         }}
         onSelect={rememberSelection}
+        onPaste={(event) => {
+          const images = pastedImages(event.clipboardData);
+          if (onPasteImages && images.length > 0) {
+            event.preventDefault();
+            onPasteImages(images);
+          }
+        }}
         onBlur={(event) => {
           rememberSelection(event);
           onBlur?.(event);
         }}
       />
-      <input
-        type="color"
-        className={styles.colourPick}
-        aria-label={`Insert a colour: ${label}`}
-        title="Insert a colour"
-        onClick={() => {
-          picked.current = null;
-        }}
-        onChange={(event) => insertColour(event.target.value)}
-      />
+      <label className={styles.colourPick} title="Insert a colour">
+        <span aria-hidden="true">COLOUR</span>
+        <input
+          type="color"
+          aria-label={`Insert a colour: ${label}`}
+          onClick={() => {
+            picked.current = null;
+          }}
+          onChange={(event) => insertColour(event.target.value)}
+        />
+      </label>
     </div>
   );
 }

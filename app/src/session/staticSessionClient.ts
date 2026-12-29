@@ -1,10 +1,15 @@
 import { fail, type Result } from "../domain/result";
-import { createMemorySessionClient, type MemorySession } from "./memorySessionClient";
+import {
+  createMemorySessionClient,
+  type MemorySession,
+  type MemorySessionClient,
+} from "./memorySessionClient";
 import type { SessionClient } from "./sessionClient";
 
 // The session client for a page with no server behind it: the project site. Sessions come from one JSON file
-// exported from committed session folders, and images are plain files beside it. Marks, ratings, category edits and sending a
-// round all work, held in memory for as long as the tab is open; nothing is written or sent anywhere.
+// exported from committed session folders, and images are plain files beside it. Marks, ratings, category edits,
+// images attached to notes and sending a round all work, held in memory for as long as the tab is open; nothing
+// is written or sent anywhere.
 
 // === PUBLIC API ===
 
@@ -16,7 +21,9 @@ export function createStaticSessionClient(
   fetchImpl: typeof fetch = (...args) => fetch(...args),
 ): SessionClient {
   const root = `${baseUrl}${STATIC_SESSIONS_DIRECTORY}`;
-  let loading: Promise<SessionClient> | undefined;
+  let loading: Promise<MemorySessionClient> | undefined;
+  /** Set once the sessions are loaded; image addresses are asked for synchronously. */
+  let loaded: MemorySessionClient | undefined;
   const load = () => {
     loading ??= fetchImpl(`${root}/sessions.json`)
       .then((response) => {
@@ -25,7 +32,10 @@ export function createStaticSessionClient(
         }
         return response.json() as Promise<MemorySession[]>;
       })
-      .then((sessions) => createMemorySessionClient(sessions, () => new Date().toISOString()));
+      .then((sessions) => {
+        loaded = createMemorySessionClient(sessions, () => new Date().toISOString());
+        return loaded;
+      });
     return loading;
   };
   const withSessions = async <T>(run: (client: SessionClient) => Promise<Result<T>>): Promise<Result<T>> => {
@@ -52,8 +62,14 @@ export function createStaticSessionClient(
       withSessions((client) => client.putJudgments(sessionId, directory, judgments)),
     judgeRound: (sessionId, directory, sent) =>
       withSessions((client) => client.judgeRound(sessionId, directory, sent)),
+    putAttachment: (sessionId, directory, image) =>
+      withSessions((client) => client.putAttachment(sessionId, directory, image)),
     variantImageUrl: (sessionId, directory, image) => `${root}/${sessionId}/rounds/${directory}/${image}`,
     referenceImageUrl: (sessionId, file) => `${root}/${sessionId}/references/${file}`,
+    // An image attached in this tab exists only here; one in an exported session is a file beside the others.
+    attachmentImageUrl: (sessionId, directory, file) =>
+      loaded?.uploadedImageUrl(sessionId, directory, file) ??
+      `${root}/${sessionId}/rounds/${directory}/attachments/${file}`,
     // Nothing changes the files behind a static page, so there is nothing to listen for.
     subscribe: () => () => undefined,
   };

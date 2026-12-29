@@ -44,6 +44,30 @@ export function sha256OfFile(path: string): string {
   return createHash("sha256").update(readFileSync(path)).digest("hex");
 }
 
+/**
+ * The same answer as sha256OfFile, without reading a file again while its size and its modified and changed
+ * times are what they were. Every write validates the whole session, which checks every reference and every
+ * image on a note against its checksum; without this each of those files would be read on each save.
+ */
+export function sha256OfUnchangedFile(path: string): string {
+  const { size, mtimeNs, ctimeNs } = statSync(path, { bigint: true });
+  const stamp = `${size}:${mtimeNs}:${ctimeNs}`;
+  const known = knownChecksums.get(path);
+  if (known?.stamp === stamp) {
+    return known.sha256;
+  }
+  const sha256 = sha256OfFile(path);
+  if (knownChecksums.size >= MAX_KNOWN_CHECKSUMS) {
+    knownChecksums.clear();
+  }
+  knownChecksums.set(path, { stamp, sha256 });
+  return sha256;
+}
+
+/** Checksums already worked out by this process, by path. Only ever a shortcut: emptied, everything is read again. */
+const knownChecksums = new Map<string, { stamp: string; sha256: string }>();
+const MAX_KNOWN_CHECKSUMS = 2000;
+
 /** Sub-folder names, sorted; dot folders are skipped. Empty when the path is missing or is not a folder. */
 export function listDirectories(directory: string): string[] {
   return readEntries(directory)

@@ -1,7 +1,7 @@
 ---
 id: PRD-0013
 title: "Say exactly what you mean in a note: reference images and exact colours"
-status: draft
+status: approved
 date: "2026-12-29"
 ---
 

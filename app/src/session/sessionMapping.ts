@@ -1,5 +1,6 @@
 import { SESSION_SCHEMA_VERSION } from "@session/contract";
 import type {
+  AttachmentRecord,
   CategoriesRecord,
   CategoryRecord,
   JudgmentRecord,
@@ -12,6 +13,7 @@ import type {
 } from "@session/records";
 import { asId, type CategoryId, type RoundId, type VariantId, type WorkspaceId } from "../domain/ids";
 import type {
+  Attachment,
   Brief,
   Category,
   Judgment,
@@ -121,7 +123,16 @@ export function toRegion(workspaceId: WorkspaceId, directory: string, record: Re
   };
 }
 
-export function toJudgment(workspaceId: WorkspaceId, record: JudgmentRecord): Judgment {
+export function toAttachment(record: AttachmentRecord, imageUrl: string): Attachment {
+  return { file: record.file, imageUrl, widthPx: record.width_px, heightPx: record.height_px };
+}
+
+/** `attachmentUrl` gives where the browser loads one of the judgment's images, by its file name. */
+export function toJudgment(
+  workspaceId: WorkspaceId,
+  record: JudgmentRecord,
+  attachmentUrl: (file: string) => string,
+): Judgment {
   return {
     id: asId(record.id),
     regionId: asId(record.region_id),
@@ -129,6 +140,9 @@ export function toJudgment(workspaceId: WorkspaceId, record: JudgmentRecord): Ju
     categoryId: record.category ? asId<CategoryId>(record.category.id) : null,
     rating: record.rating,
     note: record.note,
+    attachments: (record.attachments ?? []).map((attachment) =>
+      toAttachment(attachment, attachmentUrl(attachment.file)),
+    ),
     createdAt: record.created_at,
     updatedAt: record.updated_at,
   };
@@ -181,6 +195,16 @@ export function fromJudgment(judgment: Judgment, category: Category | undefined)
     rating: judgment.rating as SessionRating,
     note: judgment.note,
     category: category ? { id: category.id, name: category.name, guidance: category.guidance } : null,
+    // Left out when there are none, so a judgment without images is written as it was before images existed.
+    ...(judgment.attachments.length > 0
+      ? {
+          attachments: judgment.attachments.map(({ file, widthPx, heightPx }) => ({
+            file,
+            width_px: widthPx,
+            height_px: heightPx,
+          })),
+        }
+      : {}),
     created_at: judgment.createdAt,
     updated_at: judgment.updatedAt,
   };

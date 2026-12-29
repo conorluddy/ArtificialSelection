@@ -1,5 +1,9 @@
-import type { CategoryId, JudgmentId } from "../../domain/ids";
-import type { Category, Judgment } from "../../domain/studio.types";
+import { ATTACHMENT_REFUSALS, MAX_ATTACHMENTS_PER_JUDGMENT } from "@session/contract";
+import { type CategoryId, createId, type JudgmentId } from "../../domain/ids";
+import { fail, type Result, succeed } from "../../domain/result";
+import type { Attachment, Category, Judgment } from "../../domain/studio.types";
+import type { NewJudgment } from "../../session/repository.types";
+import type { ImageTarget } from "./useNoteImages";
 
 // Which judgment each category row in the region popover edits. A row edits its category's first judgment
 // without a note, or one it already wrote to during this visit (pinned), so adding a note to a row keeps it there.
@@ -42,6 +46,46 @@ export function layoutPopover(
     rowJudgments,
     otherJudgments: judgments.filter((judgment) => !rowJudgmentIds.has(judgment.id)),
   };
+}
+
+/** The fields of a judgment the popover edits, without its region. */
+export type JudgmentEdit = Omit<NewJudgment, "regionId">;
+
+/** Nothing left to keep: no rating, no note and no image. Such a judgment is deleted, not saved. */
+export function isEmptyJudgment(judgment: Pick<Judgment, "rating" | "note" | "attachments">): boolean {
+  return judgment.rating === 0 && !judgment.note && judgment.attachments.length === 0;
+}
+
+/**
+ * The save that puts `image` on the judgment of a category row or of another row, read from the judgments as
+ * they are now. A category row without a judgment gets a new one, which the caller pins to the row.
+ */
+export function judgmentWithImage(
+  target: Exclude<ImageTarget, { kind: "separate" }>,
+  image: Attachment,
+  layout: PopoverLayout,
+  judgments: readonly Judgment[],
+  pins: RowPins,
+): Result<JudgmentEdit> {
+  const existing =
+    target.kind === "category"
+      ? layout.rowJudgments.get(target.categoryId)
+      : judgments.find((judgment) => judgment.id === target.judgmentId);
+  if (!existing && target.kind === "judgment") {
+    return fail("not-found", "That judgment is no longer on the region. Attach the image to another note.");
+  }
+  const attachments = existing?.attachments ?? [];
+  if (attachments.length >= MAX_ATTACHMENTS_PER_JUDGMENT) {
+    return fail("invalid-input", ATTACHMENT_REFUSALS.tooMany);
+  }
+  const categoryId = target.kind === "category" ? target.categoryId : (existing?.categoryId ?? null);
+  return succeed({
+    id: existing?.id ?? (categoryId ? pins.get(categoryId) : undefined) ?? createId<JudgmentId>(),
+    categoryId,
+    rating: existing?.rating ?? 0,
+    note: existing?.note ?? null,
+    attachments: [...attachments, image],
+  });
 }
 
 // === PRIVATE HELPERS ===

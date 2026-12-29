@@ -32,14 +32,27 @@ export async function markRegionAndRate(
   await expect(popover).toBeHidden();
 }
 
-/** Marks a region and writes a note on it without giving it a rating. */
+/** Marks a region and writes a note on it without giving it a rating, with a reference image when one is given. */
 export async function markRegionAndNote(
   page: Page,
-  options: { category: string; note: string; from: [number, number]; to: [number, number] },
+  options: {
+    category: string;
+    note: string;
+    from: [number, number];
+    to: [number, number];
+    image?: { name: string; mimeType: string; buffer: Buffer };
+  },
 ): Promise<void> {
   const popover = await drawRegion(page, options.from, options.to);
   await popover.getByRole("button", { name: `Add note on ${options.category}` }).click();
   await popover.getByRole("textbox", { name: `Note on ${options.category}`, exact: true }).fill(options.note);
+  if (options.image) {
+    // Attached while the note is still a draft: closing the popover must keep both.
+    await popover.getByLabel(`Image file for note on ${options.category}`).setInputFiles(options.image);
+    await expect(
+      popover.getByRole("img", { name: `Reference 1 on note on ${options.category}` }),
+    ).toBeVisible();
+  }
   await popover.getByRole("button", { name: "Done" }).click();
   await expect(popover).toBeHidden();
 }

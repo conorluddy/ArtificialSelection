@@ -1,5 +1,7 @@
 import * as z from "zod";
 import {
+  ATTACHMENT_FILE_PATTERN,
+  MAX_ATTACHMENTS_PER_JUDGMENT,
   ROUND_DIRECTION_IDS,
   SAFE_FILE_NAME_PATTERN,
   SESSION_ID_PATTERN,
@@ -230,7 +232,15 @@ export const regionRecordSchema = z.strictObject({
   created_at: timestamp,
 });
 
-/** One opinion about one region: a rating, a note or both, with an optional category snapshot. */
+/** An image the person attached to a note: their reference for that region under that category. */
+export const attachmentRecordSchema = z.strictObject({
+  /** A file name inside the round's attachments folder. */
+  file: z.string().regex(ATTACHMENT_FILE_PATTERN),
+  width_px: z.int().min(1),
+  height_px: z.int().min(1),
+});
+
+/** One opinion about one region: a rating, a note, images or any of them, with an optional category snapshot. */
 export const judgmentRecordSchema = z.strictObject({
   id: z.string().min(1),
   region_id: z.string().min(1),
@@ -239,6 +249,12 @@ export const judgmentRecordSchema = z.strictObject({
   category: z
     .strictObject({ id: z.string().min(1), name: z.string().min(1), guidance: z.string() })
     .nullable(),
+  /** Absent in a judgment written before 1.4.0, which means no images. */
+  attachments: z
+    .array(attachmentRecordSchema)
+    .max(MAX_ATTACHMENTS_PER_JUDGMENT)
+    .refine((attachments) => hasNoRepeats(attachments.map(({ file }) => file)), "attachments must not repeat")
+    .optional(),
   created_at: timestamp,
   updated_at: timestamp,
 });
@@ -279,6 +295,7 @@ export type VariantRecord = z.infer<typeof variantRecordSchema>;
 export type VariantInput = z.infer<typeof variantInputSchema>;
 export type SessionRating = z.infer<typeof ratingSchema>;
 export type RegionRecord = z.infer<typeof regionRecordSchema>;
+export type AttachmentRecord = z.infer<typeof attachmentRecordSchema>;
 export type JudgmentRecord = z.infer<typeof judgmentRecordSchema>;
 export type FlagRecord = z.infer<typeof flagRecordSchema>;
 export type { VariantFlag } from "./contract.js";

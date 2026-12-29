@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { connectAgent, type ScriptedAgent } from "../src/mcp/testing.js";
+import { solidPng } from "../src/session/testing.js";
 import { collectPageErrors, markRegionAndNote, markRegionAndRate } from "./person.js";
 
 // The round loop, end to end: a scripted agent drives the packaged server through a real MCP client while a
@@ -16,6 +17,8 @@ const SESSION = "e2e-poster";
 const CANVAS = { widthPx: 320, heightPx: 200 };
 const EDITED_GUIDANCE = "Colder and quieter than round 1.";
 const UNRATED_NOTE = "Too cold in this corner.";
+/** What the person attaches to that note: "more like this". */
+const REFERENCE_IMAGE = solidPng(24, 16, [214, 120, 40]);
 
 interface Feedback {
   status: string;
@@ -25,7 +28,13 @@ interface Feedback {
   judgments: {
     locked: boolean;
     regions: { id: string; variant_id: string; rect: Rect }[];
-    judgments: { id: string; rating: number; note: string | null; category: { name: string } | null }[];
+    judgments: {
+      id: string;
+      rating: number;
+      note: string | null;
+      category: { name: string } | null;
+      attachments?: { file: string; path: string; width_px: number; height_px: number }[];
+    }[];
   };
   crops: {
     region_id: string;
@@ -106,6 +115,7 @@ test("an agent and a person take a session through two rounds", async ({ page, b
         note: UNRATED_NOTE,
         from: [0.65, 0.55],
         to: [0.95, 0.9],
+        image: { name: "warmer.png", mimeType: "image/png", buffer: REFERENCE_IMAGE },
       });
       await expect(page.getByRole("status").filter({ hasText: "SAVED" })).toBeVisible();
     });
@@ -151,6 +161,18 @@ test("an agent and a person take a session through two rounds", async ({ page, b
           category: expect.objectContaining({ name: "Colour" }),
         }),
       ]);
+      await test.step("the agent is handed the image the person attached to the unrated note", () => {
+        const [rated, noted] = feedback.data.judgments.judgments;
+        expect(rated).not.toHaveProperty("attachments");
+        const [attachment, ...others] = noted?.attachments ?? [];
+        expect(others).toEqual([]);
+        expect(attachment).toMatchObject({ width_px: 24, height_px: 16 });
+        expect(attachment?.path).toBe(
+          join(root, "selection", SESSION, "rounds/01/attachments", attachment?.file ?? ""),
+        );
+        expect(readFileSync(attachment?.path ?? "")).toEqual(REFERENCE_IMAGE);
+        expect(feedback.guidance).toContain("Open every one before acting on that judgment");
+      });
       expect(feedback.guidance).toContain("responds_to");
       // The direction arrives as a value with its instruction, and the unrated note is to be acted on.
       expect(feedback.guidance).toContain("Refine");
@@ -210,7 +232,7 @@ test("an agent and a person take a session through two rounds", async ({ page, b
         schema_version: string;
         categories: { name: string }[];
       };
-      expect(stored.schema_version).toBe("1.3.0");
+      expect(stored.schema_version).toBe("1.4.0");
       expect(stored.categories.map((category) => category.name)).toEqual(editedOrder);
     });
 

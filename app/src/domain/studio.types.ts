@@ -143,7 +143,16 @@ export interface RegionRect {
   heightPx: number;
 }
 
-/** One opinion about one region: a rating, a note or both, with an optional category. */
+/** An image the person attached to a note: their reference for that region under that category. */
+export interface Attachment {
+  /** Its name in the round's attachments folder; the same image always has the same name. */
+  file: string;
+  imageUrl: string;
+  widthPx: number;
+  heightPx: number;
+}
+
+/** One opinion about one region: a rating, a note, images or any of them, with an optional category. */
 export interface Judgment {
   id: JudgmentId;
   regionId: RegionId;
@@ -152,6 +161,8 @@ export interface Judgment {
   /** 0 is unrated. */
   rating: Rating;
   note: string | null;
+  /** Images beside the note, in the order they were attached; at most four. */
+  attachments: readonly Attachment[];
   createdAt: string;
   updatedAt: string;
 }

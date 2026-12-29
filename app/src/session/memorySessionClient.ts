@@ -1,3 +1,5 @@
+import { ATTACHMENT_REFUSALS, attachmentFileName, MAX_ATTACHMENT_BYTES } from "@session/contract";
+import { IMAGE_HEADER_BYTES, readImageHeader } from "@session/imageHeader";
 import type { JudgmentsRecord } from "@session/records";
 import {
   emptyJudgments,
@@ -26,6 +28,8 @@ export interface MemorySessionClient extends SessionClient {
   putLog: { sessionId: string; directory: string; judgments: JudgmentsRecord }[];
   /** When set, writes fail with this message. */
   failWritesWith: string | null;
+  /** The address of an image attached through this client, for as long as the tab is open. */
+  uploadedImageUrl(sessionId: string, directory: string, file: string): string | undefined;
 }
 
 // === PUBLIC API ===
@@ -39,6 +43,10 @@ export function createMemorySessionClient(
   const listeners = new Map<string, Set<() => void>>();
   const roundOf = (sessionId: string, directory: string) =>
     sessions.get(sessionId)?.rounds.find((round) => round.round.number === Number(directory));
+  /** Attached images, held as object URLs: there is no folder to keep them in. */
+  const uploads = new Map<string, string>();
+  const uploadKey = (sessionId: string, directory: string, file: string) =>
+    `${sessionId}/${directory}/${file}`;
 
   const client: MemorySessionClient = {
     sessions,
@@ -129,9 +137,41 @@ export function createMemorySessionClient(
       round.judgments = lockJudgments(round.judgments ?? emptyJudgments(round.round.number));
       return succeed(structuredClone(round));
     },
+    async putAttachment(sessionId, directory, image) {
+      const round = roundOf(sessionId, directory);
+      if (!round) {
+        return fail("not-found", `No round ${directory}.`);
+      }
+      if (client.failWritesWith) {
+        return fail("server-failed", client.failWritesWith, true);
+      }
+      const editable = ensureJudgmentsEditable(round.round);
+      if (!editable.ok) {
+        return fail("locked", editable.error.message);
+      }
+      if (image.size > MAX_ATTACHMENT_BYTES) {
+        return fail("invalid-input", ATTACHMENT_REFUSALS.tooLarge);
+      }
+      const bytes = new Uint8Array(await image.arrayBuffer());
+      const size = readImageHeader(bytes.subarray(0, IMAGE_HEADER_BYTES));
+      if (!size) {
+        return fail("invalid-input", ATTACHMENT_REFUSALS.format);
+      }
+      const file = attachmentFileName(await sha256Of(bytes), size.format);
+      const key = uploadKey(sessionId, directory, file);
+      // Where there are no object URLs, the image gets the address a server would serve it at.
+      if (!uploads.has(key) && typeof URL.createObjectURL === "function") {
+        uploads.set(key, URL.createObjectURL(image));
+      }
+      return succeed({ file, width_px: size.widthPx, height_px: size.heightPx });
+    },
+    uploadedImageUrl: (sessionId, directory, file) => uploads.get(uploadKey(sessionId, directory, file)),
     variantImageUrl: (sessionId, directory, image) =>
       `/__selection/sessions/${sessionId}/rounds/${directory}/${image}`,
     referenceImageUrl: (sessionId, file) => `/__selection/sessions/${sessionId}/references/${file}`,
+    attachmentImageUrl: (sessionId, directory, file) =>
+      client.uploadedImageUrl(sessionId, directory, file) ??
+      `/__selection/sessions/${sessionId}/rounds/${directory}/attachments/${file}`,
     subscribe(sessionId, onChange) {
       const set = listeners.get(sessionId) ?? new Set();
       set.add(onChange);
@@ -140,4 +180,11 @@ export function createMemorySessionClient(
     },
   };
   return client;
+}
+
+// === PRIVATE HELPERS ===
+
+async function sha256Of(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  return [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }

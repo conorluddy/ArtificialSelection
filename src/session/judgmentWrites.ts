@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { removeUncitedAttachments } from "./attachments.js";
 import { SESSION_PATHS } from "./contract.js";
 import { describeRound, type RoundDescription } from "./describeSession.js";
 import { validateSession } from "./readSession.js";
@@ -62,8 +63,9 @@ export function putJudgments(location: RoundLocation, body: unknown): Result<Jud
 }
 
 /**
- * ready → judged: the person sent the round to the agent. Locks the judgments; an optional note covers the
- * round, and an optional direction says how widely the next round explores.
+ * ready → judged: the person sent the round to the agent. Locks the judgments and removes the attached images
+ * that no judgment cites; an optional note covers the round, and an optional direction says how widely the next
+ * round explores.
  */
 export function judgeRound(
   location: RoundLocation,
@@ -85,13 +87,21 @@ export function judgeRound(
   const restoreJudgments = snapshotFile(judgmentsPath);
   const restoreRound = snapshotFile(roundPath);
   const current = judgmentsRecordSchema.safeParse(readJson(judgmentsPath));
-  writeJson(judgmentsPath, lockJudgments(current.success ? current.data : emptyJudgments(round.number)));
+  const locked = lockJudgments(current.success ? current.data : emptyJudgments(round.number));
+  writeJson(judgmentsPath, locked);
   writeJson(roundPath, judged.value);
   const issues = validateSession(sessionDirectory);
   if (issues.length > 0) {
     restoreRound();
     restoreJudgments();
     return failWithIssues(issues[0]?.code ?? "STUDIO_SCHEMA_INVALID", "Round not sent", issues);
+  }
+  // Only once the round is certainly sent: a refused send must leave every upload where it was. The round is
+  // sent whether or not this tidying works, and a file left behind breaks no rule.
+  try {
+    removeUncitedAttachments(roundDirectory, locked);
+  } catch {
+    // Nothing to report: the send succeeded.
   }
   return ok(describeRound(roundDirectory, judged.value));
 }
