@@ -548,4 +548,26 @@ describe("reference endpoints", () => {
     expect((await edit("nope", { role: "guide", note: null, retired: false })).status).toBe(400);
     expect((await edit("etude-bleue", { role: "loud" })).status).toBe(400);
   });
+
+  test("POST from-variant makes a variant of the session a reference, identical to its image", async () => {
+    const fromVariant = (body: unknown) =>
+      fetch(`${origin}${base}/references/from-variant`, {
+        method: "POST",
+        headers: writeHeaders,
+        body: JSON.stringify(body),
+      });
+    const added = await fromVariant({ round: 2, variant_id: "v01" });
+    expect(await added.json()).toMatchObject({
+      created: true,
+      reference: {
+        id: "r02-v01",
+        provenance: { kind: "variant", session: "refs", round: 2, variant_id: "v01" },
+      },
+    });
+    const served = await get(`${base}/references/r02-v01.png`);
+    expect(Buffer.from(await served.arrayBuffer())).toEqual(
+      readFileSync(join(root, "selection/refs/rounds/02/variants/v01.png")),
+    );
+    expect((await fromVariant({ round: 2, variant_id: "nope" })).status).toBe(400);
+  });
 });

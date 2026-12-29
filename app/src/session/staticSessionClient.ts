@@ -52,6 +52,8 @@ export function createStaticSessionClient(
       );
     }
   };
+  const variantImageUrl = (sessionId: string, directory: string, image: string) =>
+    `${root}/${sessionId}/rounds/${directory}/${image}`;
   return {
     listSessions: () => withSessions((client) => client.listSessions()),
     fetchSession: (sessionId) => withSessions((client) => client.fetchSession(sessionId)),
@@ -64,14 +66,22 @@ export function createStaticSessionClient(
       withSessions((client) => client.judgeRound(sessionId, directory, sent)),
     putAttachment: (sessionId, directory, image) =>
       withSessions((client) => client.putAttachment(sessionId, directory, image)),
-    variantImageUrl: (sessionId, directory, image) => `${root}/${sessionId}/rounds/${directory}/${image}`,
+    variantImageUrl,
     postReference: (sessionId, image, fileName) =>
       withSessions((client) => client.postReference(sessionId, image, fileName)),
+    postVariantReference: (sessionId, round, variantFileId) =>
+      withSessions((client) => client.postVariantReference(sessionId, round, variantFileId)),
     putReference: (sessionId, referenceId, edit) =>
       withSessions((client) => client.putReference(sessionId, referenceId, edit)),
     // A reference added in this tab exists only here; one in an exported session is a file beside the others.
-    referenceImageUrl: (sessionId, file) =>
-      loaded?.uploadedReferenceUrl(sessionId, file) ?? `${root}/${sessionId}/references/${file}`,
+    referenceImageUrl(sessionId, file) {
+      const variant = loaded?.variantOfReference(sessionId, file);
+      return (
+        loaded?.uploadedReferenceUrl(sessionId, file) ??
+        (variant ? variantImageUrl(sessionId, variant.directory, variant.image) : undefined) ??
+        `${root}/${sessionId}/references/${file}`
+      );
+    },
     // An image attached in this tab exists only here; one in an exported session is a file beside the others.
     attachmentImageUrl: (sessionId, directory, file) =>
       loaded?.uploadedImageUrl(sessionId, directory, file) ??

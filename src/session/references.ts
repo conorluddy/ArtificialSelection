@@ -14,6 +14,7 @@ import {
   MAX_REFERENCE_UPLOAD_BYTES,
   REFERENCE_REFUSALS,
   ROUND_DIRECTORY_PATTERN,
+  roundDirectoryName,
   SESSION_ID_PATTERN,
   SESSION_PATHS,
   SESSION_SCHEMA_VERSION,
@@ -27,8 +28,15 @@ import {
   type ReferenceRole,
   referenceEditSchema,
   referenceManifestSchema,
+  variantReferenceSchema,
 } from "./records.js";
-import { applyReferenceEdit, pageReferenceEntry, referenceIdFor } from "./referenceRules.js";
+import {
+  applyReferenceEdit,
+  pageReferenceEntry,
+  referenceIdFor,
+  variantReferenceEntry,
+  variantStem,
+} from "./referenceRules.js";
 import { fail, failWithIssues, ok, type Result } from "./result.js";
 import { readJson, sha256OfFile, snapshotFile, writeJson } from "./sessionFiles.js";
 import { type StudioContext, sessionDirectoryFor } from "./sessionOperations.js";
@@ -99,9 +107,7 @@ export function addReference(
   const variant = variantAt(context.rootDirectory, sourcePath);
   const name = basename(sourcePath);
   const extension = extname(name).replace(/[^A-Za-z0-9.]/g, "");
-  const stem = variant
-    ? `r${String(variant.round).padStart(2, "0")}-${variant.variant_id}`
-    : basename(name, extname(name));
+  const stem = variant ? variantStem(variant.round, variant.variant_id) : basename(name, extname(name));
   const id = referenceIdFor(stem, manifest.references);
   const entry: ReferenceEntry = {
     id,
@@ -151,6 +157,53 @@ export function addPageReference(
     now: context.now().toISOString(),
   });
   return storeNew(session, loaded.value, entry, (destination) => writeFileSync(destination, bytes));
+}
+
+/**
+ * "Use as reference" on the review page: a variant of this session becomes a reference, its file a byte-for-byte
+ * copy of the variant's image. It starts as a guide with no note, like an image added on the page. A variant
+ * whose image is already a reference stores nothing and returns that reference.
+ */
+export function addVariantReference(
+  context: StudioContext,
+  session: string,
+  body: unknown,
+): Result<AddedReference> {
+  const request = variantReferenceSchema.safeParse(body);
+  if (!request.success) {
+    return fail("INVALID_ARGUMENT", 'Send { "round": the round number, "variant_id": the variant\'s id }.');
+  }
+  const loaded = loadManifest(context, session);
+  if (!loaded.ok) {
+    return loaded;
+  }
+  const { round, variant_id: variantId } = request.data;
+  const roundDirectory = join(loaded.value.directory, SESSION_PATHS.rounds, roundDirectoryName(round));
+  const variant = readVariantRecords(join(roundDirectory, SESSION_PATHS.variants)).find(
+    (record) => record.id === variantId,
+  );
+  const imagePath = variant ? join(roundDirectory, variant.image) : undefined;
+  if (!variant || !imagePath || !existsSync(imagePath)) {
+    return fail(
+      "STUDIO_VARIANT_UNKNOWN",
+      `Round ${round} of session ${session} has no variant "${variantId}" with an image. Reload the page.`,
+    );
+  }
+  const sha256 = sha256OfFile(imagePath);
+  const existing = loaded.value.manifest.references.find((entry) => entry.sha256 === sha256);
+  if (existing) {
+    return ok({ session, reference: existing, created: false, changed: false, kept: [] });
+  }
+  const entry = variantReferenceEntry({
+    entries: loaded.value.manifest.references,
+    session,
+    round,
+    variantId,
+    imageFileName: basename(variant.image),
+    sha256,
+    now: context.now().toISOString(),
+  });
+  return storeNew(session, loaded.value, entry, (destination) => copyFileSync(imagePath, destination));
 }
 
 /**

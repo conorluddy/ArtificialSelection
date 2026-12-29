@@ -19,7 +19,7 @@ import {
 import { describeRound, describeSession, listSessions } from "../session/describeSession.js";
 import { judgeRound, putJudgments, type RoundLocation } from "../session/judgmentWrites.js";
 import { type RoundRecord, roundDirectionSchema, roundRecordSchema } from "../session/records.js";
-import { addPageReference, editReference } from "../session/references.js";
+import { addPageReference, addVariantReference, editReference } from "../session/references.js";
 import type { StudioError } from "../session/result.js";
 import { readJson } from "../session/sessionFiles.js";
 import { type StudioContext, sessionDirectoryFor } from "../session/sessionOperations.js";
@@ -35,6 +35,7 @@ import { type StudioContext, sessionDirectoryFor } from "../session/sessionOpera
 //   GET  /__selection/sessions/:session/references/:file          a reference image
 //   POST /__selection/sessions/:session/references                add an image as a reference; the body is
 //                                                                 the image's bytes
+//   POST /__selection/sessions/:session/references/from-variant   make a variant of this session a reference
 //   PUT  /__selection/sessions/:session/references/:id            the person's note, role and retirement
 //   GET  /__selection/sessions/:session/rounds/:NN                round, variants, judgments
 //   GET  /__selection/sessions/:session/rounds/:NN/variants/:file a variant image
@@ -58,6 +59,7 @@ const IMAGE_TYPES: Record<string, string> = {
 };
 const SESSIONS_SEGMENT = "sessions";
 const CATEGORIES_SEGMENT = "categories";
+const FROM_VARIANT_SEGMENT = "from-variant";
 
 // === PUBLIC API ===
 
@@ -136,7 +138,7 @@ function routeSession(exchange: Exchange, session: string, rest: string[]) {
   sendProblem(exchange, 404, "NOT_FOUND", "Unknown session path.");
 }
 
-/** GET an image by file name; POST the bytes of a new one; PUT what the person set on one, by id. */
+/** GET an image by file name; POST the bytes of a new one, or a variant to copy; PUT what the person set on one, by id. */
 function routeReferences(exchange: Exchange, directory: string, session: string, name: string | undefined) {
   if (name === undefined) {
     return receiveBody(
@@ -152,6 +154,13 @@ function routeReferences(exchange: Exchange, directory: string, session: string,
   }
   if (exchange.method === "GET") {
     return serveImage(exchange, directory, [SESSION_PATHS.references, name]);
+  }
+  // No reference file is called this: a served name has an extension.
+  if (name === FROM_VARIANT_SEGMENT && exchange.method === "POST") {
+    return receiveWrite(exchange, "POST", (body) => {
+      const added = addVariantReference(exchange.context, session, body);
+      return added.ok ? sendJson(exchange, 200, added.value) : sendError(exchange, added.error);
+    });
   }
   receiveWrite(exchange, "PUT", (body) => {
     const edited = editReference(exchange.context, session, name, body);

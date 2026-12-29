@@ -8,7 +8,7 @@ import {
 } from "@session/contract";
 import { IMAGE_HEADER_BYTES, readImageHeader } from "@session/imageHeader";
 import type { JudgmentsRecord } from "@session/records";
-import { applyReferenceEdit, pageReferenceEntry } from "@session/referenceRules";
+import { applyReferenceEdit, pageReferenceEntry, variantReferenceEntry } from "@session/referenceRules";
 import {
   emptyJudgments,
   ensureJudgmentsEditable,
@@ -40,6 +40,8 @@ export interface MemorySessionClient extends SessionClient {
   uploadedImageUrl(sessionId: string, directory: string, file: string): string | undefined;
   /** The address of a reference added through this client, for as long as the tab is open. */
   uploadedReferenceUrl(sessionId: string, file: string): string | undefined;
+  /** The variant a reference was made from through this client: its round folder and its image in it. */
+  variantOfReference(sessionId: string, file: string): { directory: string; image: string } | undefined;
 }
 
 // === PUBLIC API ===
@@ -59,6 +61,8 @@ export function createMemorySessionClient(
     `${sessionId}/${directory}/${file}`;
 
   const referenceKey = (sessionId: string, file: string) => `${sessionId}/references/${file}`;
+  /** References made from a variant here: there is no file to copy, so each shows its variant's image. */
+  const variantReferences = new Map<string, { directory: string; image: string }>();
 
   const client: MemorySessionClient = {
     sessions,
@@ -209,6 +213,43 @@ export function createMemorySessionClient(
       }
       return succeed({ reference: structuredClone(reference), created: true });
     },
+    async postVariantReference(sessionId, round, variantFileId) {
+      const found = sessions.get(sessionId);
+      const directory = String(round).padStart(2, "0");
+      const variant = roundOf(sessionId, directory)?.variants.find((record) => record.id === variantFileId);
+      if (!found || !variant) {
+        return fail(
+          "invalid-input",
+          `Round ${round} of session ${sessionId} has no variant "${variantFileId}". Reload the page.`,
+        );
+      }
+      if (client.failWritesWith) {
+        return fail("server-failed", client.failWritesWith, true);
+      }
+      // There are no bytes to hash here, so the variant's place stands in for its content.
+      const identity = new TextEncoder().encode(`variant:${sessionId}/${directory}/${variantFileId}`);
+      const sha256 = await sha256Of(identity);
+      const entries = found.session.references?.references ?? [];
+      const existing = entries.find((entry) => entry.sha256 === sha256);
+      if (existing) {
+        return succeed({ reference: structuredClone(existing), created: false });
+      }
+      const reference = variantReferenceEntry({
+        entries,
+        session: sessionId,
+        round,
+        variantId: variantFileId,
+        imageFileName: variant.image,
+        sha256,
+        now: now(),
+      });
+      found.session.references = {
+        schema_version: SESSION_SCHEMA_VERSION,
+        references: [...entries, reference],
+      };
+      variantReferences.set(referenceKey(sessionId, reference.file), { directory, image: variant.image });
+      return succeed({ reference: structuredClone(reference), created: true });
+    },
     async putReference(sessionId, referenceId, edit) {
       const manifest = sessions.get(sessionId)?.session.references;
       const existing = manifest?.references.find((entry) => entry.id === referenceId);
@@ -229,10 +270,17 @@ export function createMemorySessionClient(
     },
     uploadedImageUrl: (sessionId, directory, file) => uploads.get(uploadKey(sessionId, directory, file)),
     uploadedReferenceUrl: (sessionId, file) => uploads.get(referenceKey(sessionId, file)),
+    variantOfReference: (sessionId, file) => variantReferences.get(referenceKey(sessionId, file)),
     variantImageUrl: (sessionId, directory, image) =>
       `/__selection/sessions/${sessionId}/rounds/${directory}/${image}`,
-    referenceImageUrl: (sessionId, file) =>
-      client.uploadedReferenceUrl(sessionId, file) ?? `/__selection/sessions/${sessionId}/references/${file}`,
+    referenceImageUrl(sessionId, file) {
+      const variant = client.variantOfReference(sessionId, file);
+      return (
+        client.uploadedReferenceUrl(sessionId, file) ??
+        (variant ? client.variantImageUrl(sessionId, variant.directory, variant.image) : undefined) ??
+        `/__selection/sessions/${sessionId}/references/${file}`
+      );
+    },
     attachmentImageUrl: (sessionId, directory, file) =>
       client.uploadedImageUrl(sessionId, directory, file) ??
       `/__selection/sessions/${sessionId}/rounds/${directory}/attachments/${file}`,

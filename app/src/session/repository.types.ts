@@ -92,6 +92,11 @@ export interface StudioRepository {
     fileName: string | null,
     details: ReferenceDetails,
   ): Promise<Result<Mutation<AddedReference>>>;
+  /** "Use as reference": a variant of this session becomes a reference, with the role and note the person gave. */
+  addVariantReference(
+    variantId: VariantId,
+    details: ReferenceDetails,
+  ): Promise<Result<Mutation<AddedReference>>>;
   /** The person's note and role for a reference, and whether it is retired. Applies from the next round. */
   updateReference(
     id: string,

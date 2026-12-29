@@ -1,5 +1,6 @@
 import { Button, Kbd, Segmented } from "@ui";
 import { useRef, useState } from "react";
+import { UseAsReference } from "../../components/UseAsReference";
 import { createId, type RegionId } from "../../domain/ids";
 import type { StudioError } from "../../domain/result";
 import type { RegionRect, RoundStatus, VariantFlag } from "../../domain/studio.types";
@@ -246,6 +247,18 @@ function InspectReady({
     >
       <div ref={stageRef} className={styles.stage}>
         <div className={styles.canvasArea}>
+          {artwork ? (
+            // In the canvas corner, not the top bar, which has no room left for another action.
+            <div className={styles.canvasAction}>
+              <UseAsReference
+                key={variant.id}
+                variant={variant}
+                label={`R${round.number} ${variantLabel}`}
+                workspaceId={route.workspaceId}
+                navigate={navigate}
+              />
+            </div>
+          ) : null}
           <InspectCanvas
             artwork={artwork}
             brief={brief}

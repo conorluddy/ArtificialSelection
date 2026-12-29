@@ -81,6 +81,24 @@ describe("ReferencesScreen", () => {
     expect(image.closest("li")?.hasAttribute("data-focused")).toBe(true);
   });
 
+  test("a reference that was a variant of this session is named as on the sheet and links to it", async () => {
+    await renderReferences((session) => {
+      addReference(session, {
+        id: "r01-v02",
+        file: "r01-v02.png",
+        provenance: { kind: "variant", session: "demo", round: 1, variant_id: "v02" },
+      });
+      addReference(session, {
+        id: "r03-v01",
+        file: "r03-v01.png",
+        provenance: { kind: "variant", session: "last-year", round: 3, variant_id: "v01" },
+      });
+    });
+    const link = await screen.findByRole("link", { name: "R1 V-02" });
+    expect(link.getAttribute("href")).toBe("/w/demo/r/01/v/01-v02");
+    expect(screen.getByText(/A VARIANT OF LAST-YEAR · R3 · V01/)).toBeTruthy();
+  });
+
   test("a session without references says so and still shows the brief", async () => {
     await renderReferences((session) => {
       session.session.references = null;

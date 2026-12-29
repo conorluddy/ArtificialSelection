@@ -12,7 +12,7 @@ import { fail, type Result, succeed } from "../domain/result";
 import type { Attachment, Category, Judgment, Region, VariantFlag, Workspace } from "../domain/studio.types";
 import { withCategoriesFromJudgments } from "./categoryStore";
 import { createJudgmentSaves, type JudgmentSaves } from "./judgmentSaves";
-import type { Mutation, StudioRepository } from "./repository.types";
+import type { AddedReference, Mutation, ReferenceDetails, StudioRepository } from "./repository.types";
 import type { SessionClient } from "./sessionClient";
 import {
   fromCategories,
@@ -179,6 +179,34 @@ export function createSessionRepository(options: SessionRepositoryOptions): Sess
       : [...referenceEntries, entry];
   };
 
+  /** After an image or a variant went in as a guide with no note: give it what the person chose. */
+  const withDetails = async (
+    posted: Result<{ reference: ReferenceEntry; created: boolean }>,
+    details: ReferenceDetails,
+  ): Promise<Result<Mutation<AddedReference>>> => {
+    if (!posted.ok) {
+      return posted;
+    }
+    let entry = posted.value.reference;
+    if (posted.value.created) {
+      keepReference(entry);
+      if (details.role !== entry.role || (details.note ?? "").trim() !== "") {
+        // The reference is in; if this fails it stays, as a guide with no note, for the person to edit.
+        const detailed = await client.putReference(sessionId, entry.id, { ...details, retired: false });
+        if (!detailed.ok) {
+          return detailed;
+        }
+        entry = detailed.value.reference;
+        keepReference(entry);
+      }
+    }
+    return succeed({
+      data: { reference: domainReference(entry), isNew: posted.value.created },
+      changes: posted.value.created ? [{ action: "created", record: "reference", id: entry.id }] : [],
+      warnings: [],
+    });
+  };
+
   const regionOwner = (regionId: string) => allRegions().find((entry) => entry.region.id === regionId);
 
   const repository: SessionRepository = {
@@ -239,29 +267,16 @@ export function createSessionRepository(options: SessionRepositoryOptions): Sess
     },
 
     async addReference(image, fileName, details) {
-      const posted = await client.postReference(sessionId, image, fileName);
-      if (!posted.ok) {
-        return posted;
+      return withDetails(await client.postReference(sessionId, image, fileName), details);
+    },
+
+    async addVariantReference(variantId, details) {
+      const parsed = parseVariantId(variantId);
+      if (!parsed || !findRound(parsed.directory)) {
+        return fail("not-found", `Variant ${variantId} is not in session ${sessionId}.`);
       }
-      let entry = posted.value.reference;
-      const hasDetails = details.role !== entry.role || (details.note ?? "").trim() !== "";
-      if (posted.value.created) {
-        keepReference(entry);
-        if (hasDetails) {
-          // The image is in; if this fails it stays, as a guide with no note, for the person to edit.
-          const detailed = await client.putReference(sessionId, entry.id, { ...details, retired: false });
-          if (!detailed.ok) {
-            return detailed;
-          }
-          entry = detailed.value.reference;
-          keepReference(entry);
-        }
-      }
-      return succeed({
-        data: { reference: domainReference(entry), isNew: posted.value.created },
-        changes: posted.value.created ? [{ action: "created", record: "reference", id: entry.id }] : [],
-        warnings: [],
-      });
+      const posted = await client.postVariantReference(sessionId, Number(parsed.directory), parsed.fileId);
+      return withDetails(posted, details);
     },
 
     async updateReference(id, edit) {

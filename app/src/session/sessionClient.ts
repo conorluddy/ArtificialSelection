@@ -86,6 +86,15 @@ export interface SessionClient {
     image: Blob,
     fileName: string | null,
   ): Promise<Result<{ reference: ReferenceEntry; created: boolean }>>;
+  /**
+   * Makes a variant of this session a reference, its file a copy of the variant's image: a guide with no note,
+   * for `putReference` to fill in. A variant whose image is already a reference comes back with `created` false.
+   */
+  postVariantReference(
+    sessionId: string,
+    round: number,
+    variantFileId: string,
+  ): Promise<Result<{ reference: ReferenceEntry; created: boolean }>>;
   /** The person's note, role and whether it is retired, for one reference. Allowed whatever the rounds' status. */
   putReference(
     sessionId: string,
@@ -180,6 +189,11 @@ export function createHttpSessionClient(
         },
         body: image,
       }),
+    postVariantReference: (sessionId, round, variantFileId) =>
+      request(
+        `${sessionUrl(sessionId)}/references/from-variant`,
+        write("POST", { round, variant_id: variantFileId }),
+      ),
     putReference: (sessionId, referenceId, edit) =>
       request(`${sessionUrl(sessionId)}/references/${encodeURIComponent(referenceId)}`, write("PUT", edit)),
     variantImageUrl: (sessionId, directory, image) =>

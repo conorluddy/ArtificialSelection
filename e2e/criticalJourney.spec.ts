@@ -383,6 +383,37 @@ test("an agent and a person take a session through two rounds", async ({ page, b
       await page.goBack();
     });
 
+    await test.step("the person makes R2 V-02 a reference from its inspect screen", async () => {
+      await page.getByRole("button", { name: "Open V-02" }).click();
+      await page.getByRole("button", { name: "Use R2 V-02 as reference" }).click();
+      const dialog = page.getByRole("dialog", { name: "Use R2 V-02 as reference" });
+      // Letters that are shortcuts on the screen behind (P picks, X rejects) are only text here.
+      await dialog.getByLabel("Your note").fill("px: this layout, for the label rounds");
+      await dialog.getByRole("button", { name: "GUIDE" }).focus();
+      await page.keyboard.press("p");
+      await dialog.getByRole("button", { name: "ADD REFERENCE" }).click();
+      await expect(dialog.getByText(/R2 V-02 is now a reference/)).toBeVisible();
+
+      await dialog.getByRole("link", { name: /OPEN IT IN REFERENCES/ }).click();
+      const guides = page.getByRole("region", { name: "guide references" });
+      await expect(guides.getByRole("link", { name: "R2 V-02" })).toBeVisible();
+      await expect(guides.getByText("px: this layout, for the label rounds")).toBeVisible();
+      const session = join(root, "selection", SESSION);
+      expect(readFileSync(join(session, "references/r02-v02.png"))).toEqual(
+        readFileSync(join(session, "rounds/02/variants/v02.png")),
+      );
+
+      // The link on the reference leads back to the variant, which the stray P did not pick.
+      await guides.getByRole("link", { name: "R2 V-02" }).click();
+      await expect(page.getByRole("button", { name: "Use R2 V-02 as reference" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Pick", exact: true })).toHaveAttribute(
+        "aria-pressed",
+        "false",
+      );
+      await page.getByRole("link", { name: "Round 2" }).click();
+      await expect(page.getByRole("button", { name: /^Open V-/ })).toHaveCount(2);
+    });
+
     await test.step("history lists both rounds and what round 2 acted on", async () => {
       await page.getByRole("link", { name: /HISTORY/ }).click();
       await expect(page.getByText(/JUDGMENTS ACTED ON · 02/)).toBeVisible();

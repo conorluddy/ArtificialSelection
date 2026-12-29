@@ -80,6 +80,36 @@ export function pageReferenceEntry(input: {
   };
 }
 
+/** The entry for a variant the person made a reference on the review page: a guide they chose, with no note yet. */
+export function variantReferenceEntry(input: {
+  entries: readonly ReferenceEntry[];
+  session: string;
+  round: number;
+  variantId: string;
+  /** The variant's image file name, for its extension. */
+  imageFileName: string;
+  sha256: string;
+  now: string;
+}): ReferenceEntry {
+  const id = referenceIdFor(variantStem(input.round, input.variantId), input.entries);
+  const dot = input.imageFileName.lastIndexOf(".");
+  return {
+    id,
+    file: `${id}${dot > 0 ? input.imageFileName.slice(dot) : ""}`,
+    role: "guide",
+    sha256: input.sha256,
+    provenance: { kind: "variant", session: input.session, round: input.round, variant_id: input.variantId },
+    note: null,
+    added_at: input.now,
+    set_on_page: ["role"],
+  };
+}
+
+/** What a variant's reference is named after: r02-v03. */
+export function variantStem(round: number, variantId: string): string {
+  return `r${String(round).padStart(2, "0")}-${variantId}`;
+}
+
 // === PRIVATE HELPERS ===
 
 function slugOf(value: string): string {

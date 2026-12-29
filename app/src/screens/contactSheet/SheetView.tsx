@@ -1,6 +1,7 @@
 import { Kbd, Segmented, VariantTile } from "@ui";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ReferenceStrip } from "../../components/References";
+import { UseAsReference } from "../../components/UseAsReference";
 import type { RoundId } from "../../domain/ids";
 import type { Round, Variant, VariantFlag } from "../../domain/studio.types";
 import type { Navigate } from "../../routing/useRoute";
@@ -90,6 +91,16 @@ export function SheetView({ data, navigate }: { data: SheetData; navigate: Navig
           navigate={navigate}
         />
         <span className={styles.spacer} />
+        {current ? (
+          <UseAsReference
+            // A new dialog for each variant, so a draft note never moves to another design.
+            key={current.id}
+            variant={current}
+            label={`R${round.number} ${formatVariantLabel(current.number)}`}
+            workspaceId={data.workspace.id}
+            navigate={navigate}
+          />
+        ) : null}
         <span className={styles.state} role="status" aria-live="polite">
           {describeRoundState(round.status, variants.length)}
         </span>
