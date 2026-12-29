@@ -1,7 +1,7 @@
 ---
 id: ADR-0011
 title: "A note's reference images are files in the round folder, and the contract moves to 1.4.0"
-status: proposed
+status: accepted
 date: "2026-12-29"
 prd: PRD-0013
 ---
