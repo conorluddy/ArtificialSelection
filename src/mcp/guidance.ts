@@ -77,6 +77,7 @@ export function feedbackGuidance(input: {
     : "Spend the round's exploratory variants here, on new directions with an empty responds_to.";
   const rules = `Acting on these judgments in the next round:
 - Act on every note, whether or not its judgment carries a rating. A note says what the person wants changed or kept in that region: do it, and cite the judgment's id in that variant's responds_to. Rated 0 means a note with no rating, not a judgment to pass over.
+- A hex colour code in a note (#1E4FBF) is an exact value the person chose. Use it as written; do not swap it for a near colour from your palette.
 - Rated 4 or 5: keep that choice (layout, type, palette) and vary one thing around it. Cite the judgment's id in that variant's responds_to.
 - Rated 1 or 2: change what the note or category names, and do not carry that trait forward. Cite the id.
 - flags lists the whole designs the person picked or rejected, by variant_id. reject: do not continue that design as a whole. pick: it is worth continuing. A judgment on a region of either still applies to that region, so a rejected design can hold a detail to keep and a picked one a detail to fix.

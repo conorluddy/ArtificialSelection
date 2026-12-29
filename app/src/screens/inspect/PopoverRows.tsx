@@ -1,8 +1,10 @@
-import { Button, Chip, JudgmentRow, type Rating, StarRating, Textarea } from "@ui";
+import { Button, Chip, JudgmentRow, type Rating, StarRating } from "@ui";
 import { type FocusEvent, useEffect, useRef, useState } from "react";
 import type { CategoryId } from "../../domain/ids";
 import type { Category, Judgment } from "../../domain/studio.types";
 import styles from "./Inspect.module.css";
+import { NoteField } from "./NoteField";
+import { NoteText } from "./NoteText";
 
 // The pieces of the region popover: a row per category, other judgments, a separate note and the legend.
 
@@ -24,7 +26,7 @@ export function CategoryRow({ category, judgment, onRate, onSaveNote }: Category
       <JudgmentRow
         category={category.name}
         rating={rating}
-        note={judgment?.note ?? undefined}
+        note={judgment?.note ? <NoteText note={judgment.note} /> : undefined}
         isActive={rating !== 0}
         onRatingChange={onRate}
         onClear={() => onRate(0)}
@@ -56,7 +58,7 @@ export function OtherJudgmentRow({
       <JudgmentRow
         category={categoryName}
         rating={judgment.rating}
-        note={judgment.note ?? undefined}
+        note={judgment.note ? <NoteText note={judgment.note} /> : undefined}
         isActive={judgment.rating !== 0}
         onRatingChange={onRate}
         onClear={() => onRate(0)}
@@ -126,7 +128,7 @@ export function SeparateNoteForm({ categories, onSave, onCancel }: SeparateNoteF
         ))}
       </fieldset>
       <StarRating value={rating} onRatingChange={setRating} density="list" label="Rating for this note" />
-      <Textarea label="Note" rows={2} value={note} onValueChange={setNote} maxLength={600} />
+      <NoteField label="Note" value={note} onValueChange={setNote} />
       <div className={styles.rowActions}>
         <Button variant="text" onClick={() => finish(onCancel)}>
           CANCEL
@@ -226,12 +228,10 @@ function NoteEditor({ note, subject, onSave }: NoteEditorProps) {
   };
   return (
     <div ref={editorRef} className={styles.noteEditor}>
-      <Textarea
+      <NoteField
         label={`Note on ${subject}`}
-        rows={2}
         value={draft}
         onValueChange={setDraft}
-        maxLength={600}
         onBlur={saveWhenFocusLeaves}
       />
       <div className={styles.rowActions}>

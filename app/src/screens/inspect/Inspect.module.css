@@ -388,6 +388,48 @@
   gap: 6px;
 }
 
+.noteField {
+  position: relative;
+}
+
+/* The browser's own colour control, cut down to a swatch in the corner of the note field. */
+.colourPick {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid var(--sel-line-strong);
+  border-radius: 2px;
+  background: none;
+  cursor: pointer;
+  appearance: none;
+}
+
+.colourPick::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.colourPick::-webkit-color-swatch,
+.colourPick::-moz-color-swatch {
+  border: 0;
+  border-radius: 1px;
+}
+
+.noteColour {
+  white-space: nowrap;
+}
+
+.colourChip {
+  display: inline-block;
+  width: 0.75em;
+  height: 0.75em;
+  margin-right: 0.3em;
+  border: 1px solid var(--sel-line-strong);
+  border-radius: 2px;
+}
+
 .popoverRow > .textAction,
 .popoverRow > .rowActions,
 .popoverRow > .noteEditor {
