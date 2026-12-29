@@ -4,6 +4,7 @@ import type { Artwork, Brief, Category, Judgment, Region } from "../../domain/st
 import type { DeletedRegion } from "../../session/repository.types";
 import styles from "./Inspect.module.css";
 import { regionLabel } from "./InspectCanvas";
+import { NoteText } from "./NoteText";
 import { RegionCrop } from "./RegionCrop";
 
 // === PUBLIC API ===
@@ -134,7 +135,11 @@ function JudgmentSummary({
           <StarRating value={judgment.rating} density="list" label={name} isReadOnly />
         )}
       </div>
-      {judgment.note ? <p className={styles.summaryNote}>“{judgment.note}”</p> : null}
+      {judgment.note ? (
+        <p className={styles.summaryNote}>
+          “<NoteText note={judgment.note} />”
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -282,6 +282,23 @@ describe("InspectScreen keeps what the person was doing", () => {
       ?.judgments.judgments.filter((judgment) => judgment.note === "Nice");
     expect(savedNotes).toHaveLength(1);
   });
+
+  test("a colour picked in a note lands in it as a hex code and is shown with a chip of that colour", async () => {
+    const { client } = await renderInspect("02", "02-v01");
+    await openNewRegionNote();
+    const dialog = screen.getByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Insert a colour: Note on Typography"), {
+      target: { value: "#1e4fbf" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "SAVE NOTE" }));
+    await waitFor(() =>
+      expect(client.putLog.at(-1)?.judgments.judgments.map((judgment) => judgment.note)).toEqual([
+        "Kerning feels loose #1E4FBF",
+      ]),
+    );
+    // Once in the popover's row and once in the regions list.
+    await waitFor(() => expect(document.querySelectorAll('[data-colour="#1E4FBF"]')).toHaveLength(2));
+  });
 });
 
 describe("InspectScreen on a judged round", () => {
