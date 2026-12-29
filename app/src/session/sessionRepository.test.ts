@@ -7,10 +7,11 @@ import {
   type RoundId,
   type VariantId,
 } from "../domain/ids";
-import { DEMO_SESSION_ID, memoryStorage, openDemoServices, unwrap } from "./testing";
+import { DEMO_SESSION_ID, memoryStorage, openDemoServices, pngFile, unwrap } from "./testing";
 
 const regionId = asId<RegionId>("m-03");
 const rect = { xPx: 10, yPx: 10, widthPx: 100, heightPx: 50 };
+const pngBlob = pngFile;
 
 describe("session repository", () => {
   test("rounds map from the session folder with status, summary and the judgments they respond to", async () => {
@@ -70,6 +71,137 @@ describe("session repository", () => {
     expect(saved?.judgments).toEqual([
       expect.objectContaining({ id: "j-03", region_id: "m-03", rating: 5, note: "Yes" }),
     ]);
+  });
+
+  test("an image attached to a judgment is stored, cited in the saved judgments and read back", async () => {
+    const { services, client } = await openDemoServices();
+    const { repository } = services;
+    unwrap(
+      await repository.saveRegion({
+        id: regionId,
+        variantId: asId<VariantId>("02-v01"),
+        rect,
+        elementLabel: null,
+      }),
+    );
+    const image = unwrap(await repository.attachImage(regionId, pngBlob()));
+    expect(image).toMatchObject({ widthPx: 40, heightPx: 20 });
+    expect(image.imageUrl).toMatch(/^blob:/);
+    // A judgment with an image and nothing else is kept.
+    const judgmentId = asId<JudgmentId>("j-03");
+    unwrap(
+      await repository.saveJudgment({
+        id: judgmentId,
+        regionId,
+        categoryId: null,
+        rating: 0,
+        note: null,
+        attachments: [image, image],
+      }),
+    );
+    unwrap(await repository.saves.flush());
+    expect(client.putLog.at(-1)?.judgments.judgments).toEqual([
+      expect.objectContaining({
+        id: "j-03",
+        rating: 0,
+        note: null,
+        attachments: [{ file: image.file, width_px: 40, height_px: 20 }],
+      }),
+    ]);
+    // An edit that does not mention images keeps them.
+    unwrap(
+      await repository.saveJudgment({ id: judgmentId, regionId, categoryId: null, rating: 4, note: null }),
+    );
+    expect(unwrap(await repository.listJudgments({ regionId }))).toEqual([
+      expect.objectContaining({ id: "j-03", rating: 4, attachments: [image] }),
+    ]);
+  });
+
+  test("a judgment without images is written without the field, and one with nothing at all is refused", async () => {
+    const { services, client } = await openDemoServices();
+    const { repository } = services;
+    unwrap(
+      await repository.saveRegion({
+        id: regionId,
+        variantId: asId<VariantId>("02-v01"),
+        rect,
+        elementLabel: null,
+      }),
+    );
+    const empty = {
+      id: asId<JudgmentId>("j-03"),
+      regionId,
+      categoryId: null,
+      rating: 0,
+      note: null,
+    } as const;
+    expect(await repository.saveJudgment({ ...empty, attachments: [] })).toMatchObject({
+      ok: false,
+      error: { code: "invalid-input" },
+    });
+    unwrap(await repository.saveJudgment({ ...empty, note: "Yes" }));
+    unwrap(await repository.saves.flush());
+    expect(client.putLog.at(-1)?.judgments.judgments[0]).not.toHaveProperty("attachments");
+  });
+
+  test("a judgment takes at most four images, and a judged round takes none", async () => {
+    const { services } = await openDemoServices();
+    const { repository } = services;
+    unwrap(
+      await repository.saveRegion({
+        id: regionId,
+        variantId: asId<VariantId>("02-v01"),
+        rect,
+        elementLabel: null,
+      }),
+    );
+    const images = [];
+    for (const shade of [10, 20, 30, 40, 50]) {
+      images.push(unwrap(await repository.attachImage(regionId, pngBlob([shade, 0, 0]))));
+    }
+    const judgment = {
+      id: asId<JudgmentId>("j-03"),
+      regionId,
+      categoryId: null,
+      rating: 0,
+      note: null,
+    } as const;
+    expect(await repository.saveJudgment({ ...judgment, attachments: images })).toMatchObject({
+      ok: false,
+      error: { code: "invalid-input" },
+    });
+    unwrap(await repository.saveJudgment({ ...judgment, attachments: images.slice(0, 4) }));
+    expect(await repository.attachImage(asId<RegionId>("m-01"), pngBlob())).toMatchObject({
+      ok: false,
+      error: { code: "locked" },
+    });
+  });
+
+  test("a removed region comes back with the images on its judgments", async () => {
+    const { services } = await openDemoServices();
+    const { repository } = services;
+    unwrap(
+      await repository.saveRegion({
+        id: regionId,
+        variantId: asId<VariantId>("02-v01"),
+        rect,
+        elementLabel: null,
+      }),
+    );
+    const image = unwrap(await repository.attachImage(regionId, pngBlob()));
+    unwrap(
+      await repository.saveJudgment({
+        id: asId<JudgmentId>("j-03"),
+        regionId,
+        categoryId: null,
+        rating: 0,
+        note: null,
+        attachments: [image],
+      }),
+    );
+    const deleted = unwrap(await repository.deleteRegion(regionId));
+    unwrap(await repository.restoreRegion(deleted.data));
+    expect(unwrap(await repository.listJudgments({ regionId }))[0]?.attachments).toEqual([image]);
   });
 
   test("a flag is set, replaced and cleared on a ready round without touching a region or a judgment", async () => {

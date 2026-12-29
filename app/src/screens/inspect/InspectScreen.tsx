@@ -17,6 +17,7 @@ import { RegionPopover } from "./RegionPopover";
 import { scaleForZoom, type ZoomMode } from "./regionGeometry";
 import { type InspectData, useInspectData } from "./useInspectData";
 import { useInspectKeyboard } from "./useInspectKeyboard";
+import { useIgnoreStrayFileDrops } from "./useNoteImages";
 import { usePopoverPosition, useViewportSize } from "./useStageLayout";
 
 // === PUBLIC API ===
@@ -148,6 +149,9 @@ function InspectReady({
       setRemoved(null);
     }
   };
+
+  // Only the popover takes a dropped image; the artwork and the rest of the screen do not.
+  useIgnoreStrayFileDrops();
 
   useInspectKeyboard({
     isMarking: isMarkingActive,

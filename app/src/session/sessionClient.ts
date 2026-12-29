@@ -1,4 +1,5 @@
 import type {
+  AttachmentRecord,
   CategoriesRecord,
   JudgmentsRecord,
   ReferenceManifest,
@@ -68,10 +69,17 @@ export interface SessionClient {
   ): Promise<Result<JudgmentsRecord>>;
   /** Sends the round to the agent: locks its judgments and marks it judged. */
   judgeRound(sessionId: string, directory: string, sent: SentRound): Promise<Result<RoundDocument>>;
+  /**
+   * Stores an image for a note in the round folder and says what to cite it as. The same image twice is one
+   * file. Refused when it is not a PNG, JPEG or WebP, when it is too large, and once the round is judged.
+   */
+  putAttachment(sessionId: string, directory: string, image: Blob): Promise<Result<AttachmentRecord>>;
   /** Where the browser loads a variant image; `image` is relative to the round folder (variants/v01.png). */
   variantImageUrl(sessionId: string, directory: string, image: string): string;
   /** Where the browser loads a reference image; `file` is relative to references/. */
   referenceImageUrl(sessionId: string, file: string): string;
+  /** Where the browser loads an image attached to a note; `file` is relative to the round's attachments folder. */
+  attachmentImageUrl(sessionId: string, directory: string, file: string): string;
   /** Calls `onChange` whenever a file in the session folder changes. Returns the unsubscribe. */
   subscribe(sessionId: string, onChange: () => void): () => void;
 }
@@ -136,9 +144,18 @@ export function createHttpSessionClient(
         `${roundUrl(sessionId, directory)}/judge`,
         write("POST", { person_note: sent.personNote, direction: sent.direction }),
       ),
+    putAttachment: (sessionId, directory, image) =>
+      request(`${roundUrl(sessionId, directory)}/attachments`, {
+        method: "POST",
+        // The bytes as they are: the server works out the format from them, not from this type.
+        headers: { "content-type": image.type || "application/octet-stream", [WRITE_HEADER]: "1" },
+        body: image,
+      }),
     variantImageUrl: (sessionId, directory, image) =>
       `${roundUrl(sessionId, directory)}/variants/${encodeURIComponent(image.replace(/^variants\//, ""))}`,
     referenceImageUrl: (sessionId, file) => `${sessionUrl(sessionId)}/references/${encodeURIComponent(file)}`,
+    attachmentImageUrl: (sessionId, directory, file) =>
+      `${roundUrl(sessionId, directory)}/attachments/${encodeURIComponent(file)}`,
     subscribe(sessionId, onChange) {
       if (typeof EventSource === "undefined") {
         return () => undefined;
@@ -164,7 +181,8 @@ function describeServerError(
   if (status === 409) {
     return ["locked", message, false];
   }
-  if (status === 400 || status === 422) {
+  // 413: an image over the size limit.
+  if (status === 400 || status === 413 || status === 422) {
     return ["invalid-input", message, false];
   }
   return ["server-failed", message, error?.retryable ?? status >= 500];

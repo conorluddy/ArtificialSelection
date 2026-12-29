@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { Route } from "../../routing/route.types";
-import { openDemoServices, renderWithServices } from "../../session/testing";
+import { openDemoServices, pngFile, renderWithServices } from "../../session/testing";
 import { InspectScreen } from "./InspectScreen";
 
 // Round 02 is ready (editable); round 01 is judged (read-only). Tests press 100% so screen pixels equal artwork pixels.
@@ -301,6 +301,123 @@ describe("InspectScreen keeps what the person was doing", () => {
   });
 });
 
+describe("images on a note, on a ready round", () => {
+  const lastJudgments = (client: Awaited<ReturnType<typeof renderInspect>>["client"]) =>
+    client.putLog.at(-1)?.judgments.judgments ?? [];
+
+  async function openNewRegion() {
+    await startMarking();
+    drawRectangle({ x: 10, y: 20 }, { x: 110, y: 70 });
+    return screen.findByRole("dialog");
+  }
+
+  test("an image chosen with the file button is cited by that row's judgment and shown as a thumbnail", async () => {
+    const { client } = await renderInspect("02", "02-v01");
+    const dialog = await openNewRegion();
+    fireEvent.change(within(dialog).getByLabelText("Image file for note on Typography"), {
+      target: { files: [pngFile()] },
+    });
+    await waitFor(() =>
+      expect(lastJudgments(client)).toEqual([
+        expect.objectContaining({
+          rating: 0,
+          note: null,
+          category: expect.objectContaining({ name: "Typography" }),
+          attachments: [expect.objectContaining({ width_px: 40, height_px: 20 })],
+        }),
+      ]),
+    );
+    expect(
+      await within(dialog).findByRole("img", { name: "Reference 1 on note on Typography" }),
+    ).toBeTruthy();
+    expect(await screen.findByText("1 IMAGE")).toBeTruthy();
+    // Removing the only thing the judgment holds removes the judgment.
+    fireEvent.click(within(dialog).getByRole("button", { name: "Remove image 1 from note on Typography" }));
+    await waitFor(() => expect(lastJudgments(client)).toEqual([]));
+  });
+
+  test("a second image joins the first, and rating the row keeps both", async () => {
+    const { client } = await renderInspect("02", "02-v01");
+    const dialog = await openNewRegion();
+    fireEvent.change(within(dialog).getByLabelText("Image file for note on Typography"), {
+      target: { files: [pngFile([200, 30, 30]), pngFile([30, 30, 200])] },
+    });
+    await waitFor(() => expect(lastJudgments(client)[0]?.attachments).toHaveLength(2));
+    rate("Typography", 4);
+    await waitFor(() =>
+      expect(lastJudgments(client)).toEqual([
+        expect.objectContaining({ rating: 4, attachments: [expect.anything(), expect.anything()] }),
+      ]),
+    );
+  });
+
+  test("an image pasted into a note being written is attached to that note", async () => {
+    const { client } = await renderInspect("02", "02-v01");
+    const field = await openNewRegionNote();
+    fireEvent.paste(field, { clipboardData: { files: [pngFile()] } });
+    await waitFor(() => expect(lastJudgments(client)[0]?.attachments).toHaveLength(1));
+  });
+
+  test("a file dragged over the popover shows the rows as targets, and a drop on a row attaches there", async () => {
+    const { client } = await renderInspect("02", "02-v01");
+    const dialog = await openNewRegion();
+    const row = within(dialog).getByRole("group", { name: /^Colour:/ });
+    const dataTransfer = { files: [pngFile()], types: ["Files"] };
+    fireEvent.dragOver(row, { dataTransfer });
+    expect(dialog.getAttribute("data-dragging")).toBe("true");
+    expect(row.closest("[data-drop-hover]")).toBeTruthy();
+    fireEvent.drop(row, { dataTransfer });
+    await waitFor(() =>
+      expect(lastJudgments(client)).toEqual([
+        expect.objectContaining({
+          category: expect.objectContaining({ name: "Colour" }),
+          attachments: [expect.anything()],
+        }),
+      ]),
+    );
+    expect(dialog.getAttribute("data-dragging")).toBeNull();
+  });
+
+  test("a drop that misses every row opens a separate note holding the image", async () => {
+    const { client } = await renderInspect("02", "02-v01");
+    const dialog = await openNewRegion();
+    fireEvent.drop(within(dialog).getByRole("heading", { level: 2 }), {
+      dataTransfer: { files: [pngFile()], types: ["Files"] },
+    });
+    expect(await within(dialog).findByRole("img", { name: "Reference 1 on separate note" })).toBeTruthy();
+    expect(client.putLog.flatMap((put) => put.judgments.judgments)).toEqual([]);
+    fireEvent.click(within(dialog).getByRole("button", { name: "SAVE NOTE" }));
+    await waitFor(() =>
+      expect(lastJudgments(client)).toEqual([
+        expect.objectContaining({ category: null, rating: 0, note: null, attachments: [expect.anything()] }),
+      ]),
+    );
+  });
+
+  test("a file that is not an image is refused beside the note, and nothing is saved", async () => {
+    const { client } = await renderInspect("02", "02-v01");
+    const dialog = await openNewRegion();
+    fireEvent.change(within(dialog).getByLabelText("Image file for note on Typography"), {
+      target: { files: [new File(["not an image"], "notes.txt", { type: "text/plain" })] },
+    });
+    const alert = await within(dialog).findByRole("alert");
+    expect(alert.textContent).toMatch(/^Image not added\. That file is not a PNG, JPEG or WebP/);
+    expect(client.putLog.flatMap((put) => put.judgments.judgments)).toEqual([]);
+  });
+
+  test("a fifth image on one note is refused with the reason", async () => {
+    const { client } = await renderInspect("02", "02-v01");
+    const dialog = await openNewRegion();
+    const shades = [10, 60, 110, 160, 210];
+    fireEvent.change(within(dialog).getByLabelText("Image file for note on Typography"), {
+      target: { files: shades.map((shade) => pngFile([shade, 0, 0])) },
+    });
+    const alert = await within(dialog).findByRole("alert");
+    expect(alert.textContent).toMatch(/A note holds at most 4 images/);
+    expect(lastJudgments(client)[0]?.attachments).toHaveLength(4);
+  });
+});
+
 describe("InspectScreen on a judged round", () => {
   test("escape returns to the round's sheet", async () => {
     const { navigate } = await renderInspect("01", "01-v02");
@@ -331,6 +448,24 @@ describe("InspectScreen on a judged round", () => {
       true,
     );
     expect(client.putLog).toEqual([]);
+  });
+
+  test("images on a note are shown, with no way to add or remove one", async () => {
+    await renderInspect("01", "01-v02", (session) => {
+      const judgment = session.rounds[0]?.judgments?.judgments[0];
+      if (judgment) {
+        judgment.attachments = [{ file: `${"a".repeat(64)}.png`, width_px: 40, height_px: 20 }];
+      }
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "M-01" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("img", { name: /^Reference 1 on note on / })).toBeTruthy();
+    expect(within(dialog).queryByRole("button", { name: /^Add image/ })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: /^Remove image/ })).toBeNull();
+    fireEvent.drop(within(dialog).getByRole("heading", { level: 2 }), {
+      dataTransfer: { files: [pngFile()], types: ["Files"] },
+    });
+    expect(within(dialog).queryByLabelText("Separate note")).toBeNull();
   });
 
   test("a region cannot be removed", async () => {

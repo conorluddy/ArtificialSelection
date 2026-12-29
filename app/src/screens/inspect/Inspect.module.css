@@ -430,8 +430,91 @@
   border-radius: 2px;
 }
 
+/* A row's note and image controls: side by side, with an open note editor taking the line to itself. */
+.rowTools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.rowTools > .noteEditor {
+  flex: 1 0 100%;
+}
+
+.rowTools > .textAction {
+  align-self: center;
+}
+
+/* Puts what it holds at the start of a row of actions that otherwise sit at the end. */
+.rowActionsStart {
+  margin-right: auto;
+  display: flex;
+}
+
+/* === IMAGES ON A NOTE === */
+
+.noteImages {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.noteImage {
+  position: relative;
+  display: flex;
+}
+
+.noteImage img {
+  display: block;
+  width: auto;
+  height: 48px;
+  max-width: 96px;
+  object-fit: cover;
+  border: 1px solid var(--sel-line-strong);
+  border-radius: 2px;
+}
+
+.noteImageRemove {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--sel-line-strong);
+  border-radius: 2px;
+  background: var(--sel-glass-tip);
+  color: var(--sel-text-primary);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.imageStatus {
+  margin: 0;
+  font-size: var(--sel-font-size-hint);
+  color: var(--sel-text-secondary);
+}
+
+.dropHint {
+  margin: 0;
+  padding: 8px 14px;
+  font-size: var(--sel-font-size-hint);
+  color: var(--sel-text-tertiary);
+  border-bottom: 1px solid var(--sel-line-divider);
+}
+
 .popoverRow > .textAction,
 .popoverRow > .rowActions,
+.popoverRow > .rowTools,
+.popoverRow > .noteImages,
+.popoverRow > .imageStatus,
 .popoverRow > .noteEditor {
   /* Clear of the rating line's divider above and the row's own below. */
   margin: 8px 14px;
@@ -474,6 +557,17 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+/* While a file is dragged over the popover, every note shows it can take it; the one under the pointer fills. */
+.popover[data-dragging] .popoverRow,
+.popover[data-dragging] .separateNote {
+  outline: 1px dashed var(--sel-line-strong);
+  outline-offset: -4px;
+}
+
+.popover[data-dragging] [data-drop-hover] {
+  background: var(--sel-fill-active);
 }
 
 .popoverError {

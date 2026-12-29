@@ -1,10 +1,10 @@
-import { DEFAULT_CATEGORIES, DEFAULT_MAX_VARIANTS } from "@session/contract";
+import { DEFAULT_CATEGORIES, DEFAULT_MAX_VARIANTS, MAX_ATTACHMENTS_PER_JUDGMENT } from "@session/contract";
 import type { CategoriesRecord, JudgmentsRecord, ReferenceEntry, SessionBrief } from "@session/records";
 import { emptyJudgments, ensureJudgmentsEditable } from "@session/roundStatus";
 import type { SessionIssue } from "@session/session.types";
 import { asId, type VariantId, type WorkspaceId } from "../domain/ids";
 import { fail, type Result, succeed } from "../domain/result";
-import type { Category, Judgment, Region, VariantFlag, Workspace } from "../domain/studio.types";
+import type { Attachment, Category, Judgment, Region, VariantFlag, Workspace } from "../domain/studio.types";
 import { withCategoriesFromJudgments } from "./categoryStore";
 import { createJudgmentSaves, type JudgmentSaves } from "./judgmentSaves";
 import type { Mutation, StudioRepository } from "./repository.types";
@@ -15,6 +15,7 @@ import {
   fromRegion,
   type LoadedRoundDocument,
   parseVariantId,
+  toAttachment,
   toBrief,
   toCategory,
   toJudgment,
@@ -100,7 +101,9 @@ export function createSessionRepository(options: SessionRepositoryOptions): Sess
       judgmentsOf(round).judgments.map((judgment) => ({
         round,
         judgment: {
-          ...toJudgment(sessionId, judgment),
+          ...toJudgment(sessionId, judgment, (file) =>
+            client.attachmentImageUrl(sessionId, round.directory, file),
+          ),
           categoryId: judgment.category ? categoryIdOf(judgment.category) : null,
         },
       })),
@@ -433,18 +436,44 @@ export function createSessionRepository(options: SessionRepositoryOptions): Sess
       return succeed([...matching].sort((first, second) => first.number - second.number));
     },
 
-    async saveJudgment(input) {
-      if (input.rating === 0 && (input.note ?? "").trim() === "") {
-        return fail("invalid-input", "A judgment needs a rating, a note or both; delete it to clear it.");
+    async attachImage(regionId, image) {
+      const owner = regionOwner(regionId);
+      if (!owner) {
+        return fail("not-found", `Region ${regionId} is not in session ${sessionId}.`);
       }
+      const editable = ensureJudgmentsEditable(owner.round.round);
+      if (!editable.ok) {
+        return fail("locked", editable.error.message);
+      }
+      const { directory } = owner.round;
+      const stored = await client.putAttachment(sessionId, directory, image);
+      return stored.ok
+        ? succeed(
+            toAttachment(stored.value, client.attachmentImageUrl(sessionId, directory, stored.value.file)),
+          )
+        : stored;
+    },
+
+    async saveJudgment(input) {
       const owner = regionOwner(input.regionId);
       if (!owner) {
         return fail("not-found", `Region ${input.regionId} is not in session ${sessionId}.`);
       }
       const existing = allJudgments().find((entry) => entry.judgment.id === input.id)?.judgment;
+      const attachments = uniqueAttachments(input.attachments ?? existing?.attachments ?? []);
+      if (input.rating === 0 && (input.note ?? "").trim() === "" && attachments.length === 0) {
+        return fail("invalid-input", "A judgment needs a rating, a note or an image; delete it to clear it.");
+      }
+      if (attachments.length > MAX_ATTACHMENTS_PER_JUDGMENT) {
+        return fail(
+          "invalid-input",
+          `A note holds at most ${MAX_ATTACHMENTS_PER_JUDGMENT} images. Remove one before adding another.`,
+        );
+      }
       const timestamp = now();
       const judgment: Judgment = {
         ...input,
+        attachments,
         workspaceId: sessionId,
         createdAt: existing?.createdAt ?? timestamp,
         updatedAt: timestamp,
@@ -535,6 +564,12 @@ function workspaceOf(
     categoryOrder,
     createdAt: brief.created_at,
   };
+}
+
+/** The same image attached twice to one judgment is one image. */
+function uniqueAttachments(attachments: readonly Attachment[]): Attachment[] {
+  const files = new Set<string>();
+  return attachments.filter(({ file }) => !files.has(file) && files.add(file));
 }
 
 function replaceById<T extends { id: string }>(items: readonly T[], item: T): T[] {

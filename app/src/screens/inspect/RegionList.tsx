@@ -140,8 +140,15 @@ function JudgmentSummary({
           “<NoteText note={judgment.note} />”
         </p>
       ) : null}
+      {judgment.attachments.length > 0 ? (
+        <span className={styles.quiet}>{imageCountLabel(judgment.attachments.length)}</span>
+      ) : null}
     </div>
   );
+}
+
+function imageCountLabel(count: number): string {
+  return count === 1 ? "1 IMAGE" : `${count} IMAGES`;
 }
 
 function judgmentCountLabel(judgments: readonly Judgment[]): string {

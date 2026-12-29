@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { JudgmentsRecord, RoundRecord, VariantRecord } from "@session/records";
+import { solidPng } from "@session/testing";
 import { render } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { asId, type WorkspaceId } from "../domain/ids";
@@ -70,6 +71,11 @@ export function renderWithServices(services: StudioServices, screen: ReactElemen
       <ThemeProvider>{screen}</ThemeProvider>
     </StudioServicesTestProvider>,
   );
+}
+
+/** A real 40 × 20 PNG of one colour, as a file a person might attach to a note. */
+export function pngFile(colour: [number, number, number] = [200, 30, 30], name = "reference.png"): File {
+  return new File([new Uint8Array(solidPng(40, 20, colour))], name, { type: "image/png" });
 }
 
 export function unwrap<T>(result: Result<T>): T {

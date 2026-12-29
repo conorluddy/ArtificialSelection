@@ -1,6 +1,7 @@
 import type { CategoryId, JudgmentId, RegionId, RoundId, VariantId, WorkspaceId } from "../domain/ids";
 import type { Result } from "../domain/result";
 import type {
+  Attachment,
   Category,
   Judgment,
   Region,
@@ -49,13 +50,15 @@ export interface DeletedRegion {
   judgments: readonly Judgment[];
 }
 
-/** A judgment needs a rating, a note or both; delete it to clear it. */
+/** A judgment needs a rating, a note or an image; delete it to clear it. */
 export interface NewJudgment {
   id: JudgmentId;
   regionId: RegionId;
   categoryId: CategoryId | null;
   rating: Judgment["rating"];
   note: string | null;
+  /** Images from `attachImage`. Left out, the judgment keeps the ones it has. */
+  attachments?: readonly Attachment[];
 }
 
 // === REPOSITORY ===
@@ -86,6 +89,12 @@ export interface StudioRepository {
   listRegions(
     query: { workspaceId: WorkspaceId } | { variantId: VariantId },
   ): Promise<Result<readonly Region[]>>;
+
+  /**
+   * Stores an image in the region's round, ready to be named by a judgment through `saveJudgment`. Changes no
+   * judgment itself. Refused when the file is not a PNG, JPEG or WebP, is too large, or the round is not ready.
+   */
+  attachImage(regionId: RegionId, image: Blob): Promise<Result<Attachment>>;
 
   /** Touches only the judgment it names. */
   saveJudgment(input: NewJudgment): Promise<Result<Mutation<Judgment>>>;
