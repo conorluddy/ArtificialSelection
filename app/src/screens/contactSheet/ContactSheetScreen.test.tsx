@@ -22,6 +22,18 @@ describe("ContactSheetScreen", () => {
     expect(within(strip).getByRole("img", { name: /Guide reference: palette-swatch/ })).toBeTruthy();
   });
 
+  test("a thumbnail in the strip leads to that reference on the brief and references page", async () => {
+    await renderSheet("01");
+    const strip = await screen.findByRole("list", { name: "References" });
+    expect(within(strip).getByRole("link").getAttribute("href")).toBe("/w/demo/references/palette-swatch");
+  });
+
+  test("the header links to the brief and references and says how many references there are", async () => {
+    await renderSheet("01");
+    const link = await screen.findByRole("link", { name: "Brief and references, 1 reference" });
+    expect(link.getAttribute("href")).toBe("/w/demo/references");
+  });
+
   test("tiles show the rendered image", async () => {
     await renderSheet("01");
     await screen.findByRole("button", { name: "Open V-01" });

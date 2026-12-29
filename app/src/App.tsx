@@ -10,6 +10,7 @@ import { RoundHistoryScreen } from "./screens/history/RoundHistoryScreen";
 import { HomeScreen } from "./screens/home/HomeScreen";
 import { InspectScreen } from "./screens/inspect/InspectScreen";
 import { MarkedDetailsScreen } from "./screens/markedDetails/MarkedDetailsScreen";
+import { ReferencesScreen } from "./screens/references/ReferencesScreen";
 import { SendToAgentScreen } from "./screens/send/SendToAgentScreen";
 import { SessionScreen } from "./screens/session/SessionScreen";
 import { SessionServicesProvider } from "./services/StudioServices";
@@ -89,6 +90,8 @@ function CurrentScreen({ route, navigate }: { route: Route; navigate: Navigate }
       return <InspectScreen route={route} navigate={navigate} />;
     case "categories":
       return <CategorySettingsScreen route={route} navigate={navigate} />;
+    case "references":
+      return <ReferencesScreen route={route} navigate={navigate} />;
     case "marked":
       return <MarkedDetailsScreen route={route} navigate={navigate} />;
     case "history":

@@ -29,6 +29,11 @@ export interface Reference {
   /** The person's own words. Agent observations are never merged in. */
   note: string | null;
   provenance: { kind: "file"; sourcePath: string };
+  /** Its name inside references/, shown when there is no preview. */
+  fileName: string;
+  /** False for a font, a palette file or anything else the browser cannot show as an image. */
+  isImage: boolean;
+  addedAt: string;
 }
 
 export interface Brief {

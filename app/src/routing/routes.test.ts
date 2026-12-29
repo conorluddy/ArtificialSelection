@@ -12,6 +12,8 @@ const EVERY_ROUTE: readonly Route[] = [
   { name: "history", workspaceId: "ws-1" },
   { name: "marked", workspaceId: "ws-1" },
   { name: "categories", workspaceId: "ws-1" },
+  { name: "references", workspaceId: "ws-1" },
+  { name: "references", workspaceId: "ws-1", referenceId: "logo" },
 ];
 
 describe("routes", () => {

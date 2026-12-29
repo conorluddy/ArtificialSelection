@@ -1,0 +1,61 @@
+.viewer {
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--sel-artboard-backing);
+  color: var(--sel-text-primary);
+}
+
+.viewer[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--sel-line-divider);
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-sel-mono);
+  font-size: var(--sel-font-size-label);
+  letter-spacing: var(--sel-tracking-label);
+  color: var(--sel-text-secondary);
+}
+
+.stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  padding: 24px;
+  overflow: auto;
+}
+
+.image {
+  display: block;
+  margin: auto;
+}
+
+.stage[data-zoom="fit"] .image {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+/* At 100% the image keeps its own pixels and the stage scrolls. */
+.stage[data-zoom="actual"] .image {
+  flex: none;
+  max-width: none;
+}

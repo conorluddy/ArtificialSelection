@@ -73,6 +73,13 @@ test("a visitor lands in the committed round and can judge and send it, all in t
     expect(broken).toEqual([]);
   });
 
+  await test.step("the brief is a link away, with no server", async () => {
+    await page.getByRole("link", { name: "Brief and references, 0 references" }).click();
+    await expect(page.getByRole("region", { name: "Brief" }).getByText("DIRECTION")).toBeVisible();
+    await expect(page.getByText(/This session has no references/)).toBeVisible();
+    await page.goBack();
+  });
+
   await test.step("marking and rating a region works with no server", async () => {
     await page.getByRole("button", { name: "Open V-04" }).click();
     await markRegionAndRate(page, { category: "Colour", stars: 5, from: [0.2, 0.2], to: [0.7, 0.6] });

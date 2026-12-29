@@ -14,6 +14,8 @@ export type Route =
   | { name: "history"; workspaceId: string }
   | { name: "marked"; workspaceId: string }
   | { name: "categories"; workspaceId: string }
+  /** The brief and the references. `referenceId` brings that reference into view. */
+  | { name: "references"; workspaceId: string; referenceId?: string }
   | { name: "notFound"; path: string };
 
 export type RouteName = Route["name"];

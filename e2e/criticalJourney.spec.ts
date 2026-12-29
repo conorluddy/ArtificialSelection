@@ -77,6 +77,18 @@ test("an agent and a person take a session through two rounds", async ({ page, b
       expect(reviewUrl).toContain(`?session=${SESSION}`);
     });
 
+    await test.step("the agent adds the file the person gave it, with their words", async () => {
+      const logoPath = join(root, "logo.png");
+      writeFileSync(logoPath, solidPng(320, 200, [30, 60, 160]));
+      const added = await agent.call("add_reference", {
+        session: SESSION,
+        file: logoPath,
+        role: "fixed",
+        note: "Our mark. Do not redraw it.",
+      });
+      expect(added).toMatchObject({ isError: false, data: { created: true } });
+    });
+
     await test.step("the person waits for round 1 while the agent renders it", async () => {
       await page.goto(reviewUrl);
       await expect(page.getByText(/preparing the first round/)).toBeVisible();
@@ -94,6 +106,39 @@ test("an agent and a person take a session through two rounds", async ({ page, b
     await test.step("the agent asks for feedback before the person has sent anything", async () => {
       const pending = await agent.call("get_feedback", { session: SESSION, wait_seconds: 0 });
       expect(pending).toMatchObject({ isError: false, data: { status: "pending", round: 1 } });
+    });
+
+    await test.step("with round 1 on screen, the person opens the brief and the reference in full", async () => {
+      await page.getByRole("link", { name: "Brief and references, 1 reference" }).click();
+      await expect(
+        page.getByRole("region", { name: "Brief" }).getByText("Quiet, technical, confident."),
+      ).toBeVisible();
+      const fixed = page.getByRole("region", { name: "fixed references" });
+      await expect(fixed.getByText("Our mark. Do not redraw it.")).toBeVisible();
+      await expect(fixed.getByText("THE AGENT HAS HAD IT SINCE R1")).toBeVisible();
+
+      // By keyboard: open it, and Escape brings the list back with focus where it was.
+      const open = fixed.getByRole("button", { name: "Open logo at full size" });
+      await open.focus();
+      await page.keyboard.press("Enter");
+      const viewer = page.getByRole("dialog", { name: "logo at full size" });
+      await viewer.getByRole("button", { name: "100%" }).click();
+      const shown = await viewer.getByRole("img").evaluate((image: HTMLImageElement) => ({
+        widthPx: image.clientWidth,
+        naturalWidthPx: image.naturalWidth,
+      }));
+      expect(shown).toEqual({ widthPx: 320, naturalWidthPx: 320 });
+      await page.keyboard.press("Escape");
+      await expect(viewer).toBeHidden();
+      await expect(open).toBeFocused();
+      await page.goBack();
+    });
+
+    await test.step("the strip on the contact sheet leads to that reference", async () => {
+      await page.getByRole("list", { name: "References" }).getByRole("link").click();
+      await expect(page).toHaveURL(/\/w\/[^/]+\/references\/logo$/);
+      await expect(page.getByRole("button", { name: "Open logo at full size" })).toBeVisible();
+      await page.goBack();
     });
 
     await test.step("mark V-02 with a positive typography judgment", async () => {
