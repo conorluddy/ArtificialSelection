@@ -4,7 +4,8 @@
 // <root>/selection/<session>/
 //   brief.json                       SessionBrief
 //   categories.json                  CategoriesRecord (written by the review page; absent means the defaults)
-//   references/references.json       ReferenceManifest, plus the copied files it lists
+//   references/references.json       ReferenceManifest, plus the copied files it lists (written by the agent's
+//                                    tool and by the review page; never locked)
 //   rounds/<NN>/round.json           RoundRecord
 //   rounds/<NN>/variants/<id>.json   VariantRecord, beside its image
 //   rounds/<NN>/judgments.json       JudgmentsRecord: regions, judgments on them and flags on whole variants
@@ -19,12 +20,14 @@
 
 /**
  * 1.1.0 added categories.json. 1.2.0 added next_direction to a judged round. 1.3.0 added flags to judgments.json.
- * 1.4.0 added attachments to a judgment, and the round's attachments folder.
+ * 1.4.0 added attachments to a judgment, and the round's attachments folder. 1.5.0 added to a reference how it
+ * arrived (a file, the review page or a variant), when it last changed, whether it is retired and what the
+ * person set on the page.
  * Any 1.x folder is read: one without categories.json has the default categories, a judged round without
- * next_direction has no direction, a judgments.json without flags has none, and a judgment without attachments
- * has none.
+ * next_direction has no direction, a judgments.json without flags has none, a judgment without attachments
+ * has none, and a reference without the 1.5.0 fields is in use and unchanged since it was added.
  */
-export const SESSION_SCHEMA_VERSION = "1.4.0";
+export const SESSION_SCHEMA_VERSION = "1.5.0";
 export const DEFAULT_MAX_VARIANTS = 12;
 
 export const SESSION_PATHS = {
@@ -154,6 +157,15 @@ export const ATTACHMENT_REFUSALS = {
     "Only a PNG, JPEG or WebP image can be attached to a note. Save or export the image as one of those and attach it again.",
   tooLarge: `An image on a note can be at most ${MAX_ATTACHMENT_BYTES / (1024 * 1024)} MB. Attach a smaller copy, or a crop of the part that matters.`,
   tooMany: `A note holds at most ${MAX_ATTACHMENTS_PER_JUDGMENT} images. Remove one before adding another.`,
+} as const;
+
+export const MAX_REFERENCE_UPLOAD_BYTES = 10 * 1024 * 1024;
+
+/** Why an image is not taken as a reference, in the same words from the server and from the page with no server. */
+export const REFERENCE_REFUSALS = {
+  format:
+    "Only a PNG, JPEG or WebP image can be added as a reference here. Save or export the image as one of those and add it again, or give another kind of file to your agent.",
+  tooLarge: `A reference added here can be at most ${MAX_REFERENCE_UPLOAD_BYTES / (1024 * 1024)} MB. Add a smaller copy.`,
 } as const;
 
 /** rounds/01, rounds/02 … for a round number. */

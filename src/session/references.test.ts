@@ -3,9 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { validateSession } from "./readSession.js";
-import { addReference } from "./references.js";
+import { addPageReference, addReference, editReference } from "./references.js";
 import { ensureSession } from "./sessionOperations.js";
-import { contextFor, createTemporaryRoot } from "./testing.js";
+import { contextFor, createTemporaryRoot, rootWithDemoSession, solidPng } from "./testing.js";
 
 const BRIEF = {
   title: "Poster",
@@ -139,5 +139,205 @@ describe("adding a reference", () => {
     ],
   ])("%s is an actionable error", (_name, run, code) => {
     expect(run(setup())).toMatchObject({ ok: false, error: { code, retryable: false } });
+  });
+});
+
+describe("the same content is one reference, however it arrives", () => {
+  test("the same image from another path is not added again", () => {
+    const { context, image, manifest } = setup();
+    addReference(context, "poster", { file: image("logo.png"), role: "fixed" });
+    expect(addReference(context, "poster", { file: image("copy-of-logo.png") })).toMatchObject({
+      ok: true,
+      value: { created: false, reference: { id: "logo", role: "fixed" } },
+    });
+    expect(manifest().references).toHaveLength(1);
+  });
+
+  test("a path that is a variant's image is recorded as that variant, of whichever session it is", () => {
+    const { root } = rootWithDemoSession("earlier");
+    const context = contextFor(root);
+    ensureSession(context, "poster", BRIEF);
+    const variant = join(root, "selection/earlier/rounds/01/variants/v02.png");
+    expect(
+      addReference(context, "poster", { file: variant, note: "This one, for the labels" }),
+    ).toMatchObject({
+      ok: true,
+      value: {
+        created: true,
+        reference: {
+          id: "r01-v02",
+          file: "r01-v02.png",
+          provenance: { kind: "variant", session: "earlier", round: 1, variant_id: "v02" },
+        },
+      },
+    });
+    expect(validateSession(join(root, "selection/poster"))).toEqual([]);
+  });
+
+  test("an image in a variants folder that no variant record names is a plain file", () => {
+    const { root } = rootWithDemoSession("earlier");
+    const context = contextFor(root);
+    ensureSession(context, "poster", BRIEF);
+    const stray = join(root, "selection/earlier/rounds/01/variants/sketch.png");
+    writeFileSync(stray, solidPng(8, 8, [1, 2, 3]));
+    expect(addReference(context, "poster", { file: stray })).toMatchObject({
+      ok: true,
+      value: { reference: { id: "sketch", provenance: { kind: "file" } } },
+    });
+  });
+});
+
+describe("adding a reference on the review page", () => {
+  const image = solidPng(40, 30, [200, 40, 40]);
+
+  test("the bytes are stored as a guide the person chose, with the browser's name for them", () => {
+    const { context, manifest, session } = setup();
+    const added = addPageReference(context, "poster", image, "Mood board.png");
+    expect(added).toMatchObject({
+      ok: true,
+      value: {
+        created: true,
+        reference: {
+          id: "mood-board",
+          file: "mood-board.png",
+          role: "guide",
+          note: null,
+          provenance: { kind: "page", file_name: "Mood board.png" },
+          set_on_page: ["role"],
+        },
+      },
+    });
+    expect(readFileSync(join(session, "references/mood-board.png"))).toEqual(image);
+    expect(manifest().schema_version).toBe("1.5.0");
+    expect(validateSession(session)).toEqual([]);
+  });
+
+  test("a pasted image has no name and is called pasted", () => {
+    const { context } = setup();
+    expect(addPageReference(context, "poster", image, null)).toMatchObject({
+      ok: true,
+      value: { reference: { id: "pasted", provenance: { kind: "page", file_name: null } } },
+    });
+  });
+
+  test("the same image twice stores one, and returns the existing one even when it is retired", () => {
+    const { context, manifest } = setup();
+    addPageReference(context, "poster", image, "a.png");
+    editReference(context, "poster", "a", { role: "guide", note: null, retired: true });
+    const again = addPageReference(context, "poster", image, "b.png");
+    expect(again).toMatchObject({ ok: true, value: { created: false, reference: { id: "a" } } });
+    expect(again.ok && again.value.reference.retired_at).toBeTruthy();
+    expect(manifest().references).toHaveLength(1);
+  });
+
+  test.each([
+    ["a PDF", Buffer.from("%PDF-1.7 not an image"), "STUDIO_REFERENCE_FORMAT"],
+    ["an SVG", Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'), "STUDIO_REFERENCE_FORMAT"],
+    [
+      "an image over 10 MB",
+      Buffer.concat([image, Buffer.alloc(10 * 1024 * 1024)]),
+      "STUDIO_REFERENCE_TOO_LARGE",
+    ],
+  ])("%s is refused with the reason and the folder is unchanged", (_what, bytes, code) => {
+    const { context, session } = setup();
+    const refused = addPageReference(context, "poster", bytes, "file");
+    expect(refused).toMatchObject({ ok: false, error: { code } });
+    expect(existsSync(join(session, "references"))).toBe(false);
+  });
+});
+
+describe("the person's edits from the review page", () => {
+  const later = (root: string) => contextFor(root, "2026-12-03T10:00:00.000Z");
+
+  test("a note is stored as typed and an emptied one is no note", () => {
+    const { root, context, image, manifest } = setup();
+    addReference(context, "poster", { file: image("logo.png") });
+    const words = "  the type from this,\nnot the colour ";
+    expect(
+      editReference(later(root), "poster", "logo", { role: "guide", note: words, retired: false }),
+    ).toMatchObject({
+      ok: true,
+      value: {
+        changed: true,
+        reference: { note: words, changed_at: "2026-12-03T10:00:00.000Z", set_on_page: ["note"] },
+      },
+    });
+    editReference(later(root), "poster", "logo", { role: "guide", note: "   ", retired: false });
+    expect(manifest().references[0].note).toBeNull();
+  });
+
+  test("retiring keeps the file and the record, and restoring puts it back in use", () => {
+    const { root, context, image, manifest, session } = setup();
+    addReference(context, "poster", { file: image("logo.png"), role: "fixed" });
+    editReference(later(root), "poster", "logo", { role: "fixed", note: null, retired: true });
+    expect(manifest().references[0].retired_at).toBe("2026-12-03T10:00:00.000Z");
+    expect(existsSync(join(session, "references/logo.png"))).toBe(true);
+    expect(validateSession(session)).toEqual([]);
+    editReference(later(root), "poster", "logo", { role: "fixed", note: null, retired: false });
+    expect(manifest().references[0].retired_at).toBeNull();
+  });
+
+  test("saving what is already stored changes nothing", () => {
+    const { root, context, image, manifest } = setup();
+    addReference(context, "poster", { file: image("logo.png"), note: "Theirs." });
+    expect(
+      editReference(later(root), "poster", "logo", { role: "guide", note: "Theirs.", retired: false }),
+    ).toMatchObject({ ok: true, value: { changed: false } });
+    expect(manifest().references[0].changed_at).toBeUndefined();
+  });
+
+  test("an unknown reference and a malformed edit are refused", () => {
+    const { context } = setup();
+    expect(
+      editReference(context, "poster", "nope", { role: "guide", note: null, retired: false }),
+    ).toMatchObject({
+      ok: false,
+      error: { code: "STUDIO_REFERENCE_UNKNOWN" },
+    });
+    expect(editReference(context, "poster", "nope", { role: "loud" })).toMatchObject({
+      ok: false,
+      error: { code: "INVALID_ARGUMENT" },
+    });
+  });
+
+  test("the agent's tool leaves a note and a role the person set on the page, and says so", () => {
+    const { context, image, manifest } = setup();
+    const logo = image("logo.png");
+    addReference(context, "poster", { file: logo, role: "guide", note: "Agent's version of my words" });
+    editReference(context, "poster", "logo", { role: "fixed", note: "My own words", retired: false });
+    const again = addReference(context, "poster", { file: logo, role: "guide", note: "Other words" });
+    expect(again).toMatchObject({
+      ok: true,
+      value: { changed: false, reference: { role: "fixed", note: "My own words" } },
+    });
+    expect(again.ok && again.value.kept).toHaveLength(2);
+    expect(manifest().references[0]).toMatchObject({ role: "fixed", note: "My own words" });
+  });
+
+  test("the agent's tool can still set a note where the person left none", () => {
+    const { context, manifest } = setup();
+    const bytes = solidPng(20, 20, [9, 9, 9]);
+    addPageReference(context, "poster", bytes, "swatch.png");
+    const path = join(mkdtempSync(join(tmpdir(), "selection-refs-")), "swatch.png");
+    writeFileSync(path, bytes);
+    expect(
+      addReference(context, "poster", { file: path, role: "fixed", note: "They said: keep this blue" }),
+    ).toMatchObject({
+      ok: true,
+      value: { changed: true, reference: { role: "guide", note: "They said: keep this blue" } },
+    });
+    expect(manifest().references).toHaveLength(1);
+  });
+
+  test("the agent's tool does not restore a retired reference", () => {
+    const { context, image, manifest } = setup();
+    const logo = image("logo.png");
+    addReference(context, "poster", { file: logo });
+    editReference(context, "poster", "logo", { role: "guide", note: null, retired: true });
+    const again = addReference(context, "poster", { file: logo, note: "Use it again" });
+    expect(again).toMatchObject({ ok: true, value: { created: false, changed: false } });
+    expect(again.ok && again.value.kept[0]).toMatch(/^retired:/);
+    expect(manifest().references[0]).toMatchObject({ note: null });
+    expect(manifest().references[0].retired_at).toBeTruthy();
   });
 });

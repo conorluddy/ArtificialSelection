@@ -1,13 +1,15 @@
 import { existsSync, type FSWatcher, readFileSync, realpathSync, statSync, watch } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, join, sep } from "node:path";
-import { API_PREFIX, WRITE_HEADER } from "../product.js";
+import { API_PREFIX, FILE_NAME_HEADER, WRITE_HEADER } from "../product.js";
 import { addAttachment } from "../session/attachments.js";
 import { putCategories } from "../session/categoryWrites.js";
 import {
   ATTACHMENT_FILE_PATTERN,
   ATTACHMENT_REFUSALS,
   MAX_ATTACHMENT_BYTES,
+  MAX_REFERENCE_UPLOAD_BYTES,
+  REFERENCE_REFUSALS,
   ROUND_DIRECTION_IDS,
   ROUND_DIRECTORY_PATTERN,
   SAFE_FILE_NAME_PATTERN,
@@ -17,19 +19,23 @@ import {
 import { describeRound, describeSession, listSessions } from "../session/describeSession.js";
 import { judgeRound, putJudgments, type RoundLocation } from "../session/judgmentWrites.js";
 import { type RoundRecord, roundDirectionSchema, roundRecordSchema } from "../session/records.js";
+import { addPageReference, editReference } from "../session/references.js";
 import type { StudioError } from "../session/result.js";
 import { readJson } from "../session/sessionFiles.js";
 import { type StudioContext, sessionDirectoryFor } from "../session/sessionOperations.js";
 
 // The session endpoints the review page uses: read the session folder, stream changes, record the person's
 // judgments. The agent writes variants through the MCP tools; this side only reads them and writes
-// judgments.json, round.json, categories.json and the images attached to notes.
+// judgments.json, round.json, categories.json, the images attached to notes and the session's references.
 //
 //   GET  /__selection/sessions                                    every session, newest first
 //   GET  /__selection/sessions/:session                           brief, references, rounds, issues
 //   PUT  /__selection/sessions/:session/categories                replace the person's category list
 //   GET  /__selection/sessions/:session/events                    server-sent `change` events
 //   GET  /__selection/sessions/:session/references/:file          a reference image
+//   POST /__selection/sessions/:session/references                add an image as a reference; the body is
+//                                                                 the image's bytes
+//   PUT  /__selection/sessions/:session/references/:id            the person's note, role and retirement
 //   GET  /__selection/sessions/:session/rounds/:NN                round, variants, judgments
 //   GET  /__selection/sessions/:session/rounds/:NN/variants/:file a variant image
 //   PUT  /__selection/sessions/:session/rounds/:NN/judgments      replace the round's judgments
@@ -121,13 +127,36 @@ function routeSession(exchange: Exchange, session: string, rest: string[]) {
   if (area === "events" && name === undefined && isGet) {
     return streamEvents(exchange, directory, session);
   }
-  if (area === SESSION_PATHS.references && name !== undefined && tail.length === 0 && isGet) {
-    return serveImage(exchange, directory, [SESSION_PATHS.references, name]);
+  if (area === SESSION_PATHS.references && tail.length === 0) {
+    return routeReferences(exchange, directory, session, name);
   }
   if (area === SESSION_PATHS.rounds && name !== undefined && ROUND_DIRECTORY_PATTERN.test(name)) {
     return routeRound(exchange, directory, name, tail);
   }
   sendProblem(exchange, 404, "NOT_FOUND", "Unknown session path.");
+}
+
+/** GET an image by file name; POST the bytes of a new one; PUT what the person set on one, by id. */
+function routeReferences(exchange: Exchange, directory: string, session: string, name: string | undefined) {
+  if (name === undefined) {
+    return receiveBody(
+      exchange,
+      "POST",
+      MAX_REFERENCE_UPLOAD_BYTES,
+      (bytes) => {
+        const added = addPageReference(exchange.context, session, bytes, uploadedFileName(exchange));
+        return added.ok ? sendJson(exchange, 200, added.value) : sendError(exchange, added.error);
+      },
+      REFERENCE_REFUSALS.tooLarge,
+    );
+  }
+  if (exchange.method === "GET") {
+    return serveImage(exchange, directory, [SESSION_PATHS.references, name]);
+  }
+  receiveWrite(exchange, "PUT", (body) => {
+    const edited = editReference(exchange.context, session, name, body);
+    return edited.ok ? sendJson(exchange, 200, edited.value) : sendError(exchange, edited.error);
+  });
 }
 
 function routeRound(exchange: Exchange, sessionDirectory: string, roundName: string, tail: string[]) {
@@ -173,6 +202,19 @@ function routeRound(exchange: Exchange, sessionDirectory: string, roundName: str
     ]);
   }
   sendProblem(exchange, 404, "NOT_FOUND", "Unknown session path.");
+}
+
+/** The browser's name for an uploaded file, percent-encoded in a header; null for a paste or an unreadable name. */
+function uploadedFileName(exchange: Exchange): string | null {
+  const header = exchange.request.headers[FILE_NAME_HEADER];
+  if (typeof header !== "string" || header === "") {
+    return null;
+  }
+  try {
+    return decodeURIComponent(header).slice(0, 255) || null;
+  } catch {
+    return null;
+  }
 }
 
 function routeWrite(

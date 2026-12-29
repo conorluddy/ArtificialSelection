@@ -1,8 +1,8 @@
 import type { ReferenceEntry } from "@session/records";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
-import type { MemorySession } from "../../session/memorySessionClient";
-import { DEMO_SESSION_ID, openDemoServices, renderWithServices } from "../../session/testing";
+import type { MemorySession, MemorySessionClient } from "../../session/memorySessionClient";
+import { DEMO_SESSION_ID, openDemoServices, pngFile, renderWithServices } from "../../session/testing";
 import { ReferencesScreen } from "./ReferencesScreen";
 
 // The demo session: one guide added before round 1 (09:05) and round 2 (10:10) were started.
@@ -97,11 +97,149 @@ describe("ReferencesScreen", () => {
   });
 });
 
+describe("adding and changing references on the page", () => {
+  const chooser = () => screen.getByLabelText("Image file for a new reference");
+  const stored = (client: MemorySessionClient) =>
+    client.sessions.get(DEMO_SESSION_ID)?.session.references?.references ?? [];
+
+  async function addImage(file: File, note = "", role: "GUIDE" | "FIXED" = "GUIDE") {
+    fireEvent.change(chooser(), { target: { files: [file] } });
+    const form = await screen.findByRole("form", { name: "New reference" });
+    if (note) {
+      fireEvent.change(within(form).getByLabelText("Your note"), { target: { value: note } });
+    }
+    fireEvent.click(within(form).getByRole("button", { name: role }));
+    fireEvent.click(within(form).getByRole("button", { name: "ADD REFERENCE" }));
+    await waitFor(() => expect(screen.queryByRole("form", { name: "New reference" })).toBeNull());
+  }
+
+  test("a chosen image is added with the note as typed, as a guide unless told otherwise, and listed as added on the page", async () => {
+    const client = await renderReferences();
+    await screen.findByRole("region", { name: "guide references" });
+    await addImage(pngFile([10, 20, 30], "Type sample.png"), "the type from this, not the colour");
+
+    const guides = await screen.findByRole("region", { name: "guide references" });
+    expect(await within(guides).findByText("the type from this, not the colour")).toBeTruthy();
+    expect(within(guides).getByText(/ADDED ON THIS PAGE/)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "References · 2" })).toBeTruthy();
+    expect(stored(client)[1]).toMatchObject({
+      id: "type-sample",
+      role: "guide",
+      note: "the type from this, not the colour",
+      provenance: { kind: "page", file_name: "Type sample.png" },
+    });
+  });
+
+  test("an image can be added as fixed, by dropping it on the page or pasting it", async () => {
+    const client = await renderReferences();
+    const zone = await screen.findByRole("region", { name: "Add a reference" });
+    fireEvent.drop(zone, { dataTransfer: { types: ["Files"], files: [pngFile([1, 1, 1], "logo.png")] } });
+    const form = await screen.findByRole("form", { name: "New reference" });
+    fireEvent.click(within(form).getByRole("button", { name: "FIXED" }));
+    fireEvent.click(within(form).getByRole("button", { name: "ADD REFERENCE" }));
+    expect(await screen.findByRole("region", { name: "fixed references" })).toBeTruthy();
+
+    fireEvent.paste(document, { clipboardData: { files: [pngFile([2, 2, 2], "image.png")] } });
+    const pasted = await screen.findByRole("form", { name: "New reference" });
+    expect(within(pasted).getByText("PASTED IMAGE")).toBeTruthy();
+    fireEvent.click(within(pasted).getByRole("button", { name: "ADD REFERENCE" }));
+    await waitFor(() => expect(stored(client)).toHaveLength(3));
+    expect(stored(client).map((entry) => `${entry.id}:${entry.role}`)).toEqual([
+      "palette-swatch:guide",
+      "logo:fixed",
+      "pasted:guide",
+    ]);
+  });
+
+  test("the same image twice stores one and points at the existing reference", async () => {
+    const client = await renderReferences();
+    await screen.findByRole("region", { name: "guide references" });
+    await addImage(pngFile([5, 5, 5], "one.png"));
+    await addImage(pngFile([5, 5, 5], "two.png"));
+    expect(await screen.findByText(/That image is already a reference: one\./)).toBeTruthy();
+    expect(stored(client)).toHaveLength(2);
+    expect(
+      screen
+        .getByRole("img", { name: /Guide reference: one/ })
+        .closest("li")
+        ?.hasAttribute("data-focused"),
+    ).toBe(true);
+  });
+
+  test("a file that is not an image is refused with the reason, and nothing is stored", async () => {
+    const client = await renderReferences();
+    await screen.findByRole("region", { name: "guide references" });
+    fireEvent.change(chooser(), {
+      target: { files: [new File(["%PDF-1.7"], "brief.pdf", { type: "application/pdf" })] },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "ADD REFERENCE" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Only a PNG, JPEG or WebP/);
+    expect(stored(client)).toHaveLength(1);
+    // The form stays, so the person can cancel or see what was refused.
+    fireEvent.click(screen.getByRole("button", { name: "CANCEL" }));
+    expect(screen.queryByRole("form", { name: "New reference" })).toBeNull();
+  });
+
+  test("a note is edited and the role switched on the card, and stored as typed", async () => {
+    const client = await renderReferences();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit palette-swatch" }));
+    const form = screen.getByRole("form", { name: "Edit palette-swatch" });
+    fireEvent.change(within(form).getByLabelText("Your note"), {
+      target: { value: "  This exact orange  " },
+    });
+    fireEvent.click(within(form).getByRole("button", { name: "FIXED" }));
+    fireEvent.click(within(form).getByRole("button", { name: "SAVE" }));
+
+    const fixed = await screen.findByRole("region", { name: "fixed references" });
+    expect(within(fixed).getByRole("img", { name: /Fixed reference: palette-swatch/ })).toBeTruthy();
+    expect(stored(client)[0]).toMatchObject({
+      role: "fixed",
+      note: "  This exact orange  ",
+      set_on_page: ["note", "role"],
+    });
+  });
+
+  test("a failed save keeps the draft and says why", async () => {
+    const client = await renderReferences();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit palette-swatch" }));
+    client.failWritesWith = "The disk is full.";
+    fireEvent.change(screen.getByLabelText("Your note"), { target: { value: "Kept draft" } });
+    fireEvent.click(screen.getByRole("button", { name: "SAVE" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Not saved\. The disk is full\./);
+    expect((screen.getByLabelText("Your note") as HTMLTextAreaElement).value).toBe("Kept draft");
+  });
+
+  test("a retired reference moves to its own group, leaves the count, and can be restored", async () => {
+    const client = await renderReferences();
+    fireEvent.click(await screen.findByRole("button", { name: "Retire palette-swatch" }));
+    const retired = await screen.findByRole("region", { name: "retired references" });
+    expect(within(retired).getByRole("img", { name: /Retired reference: palette-swatch/ })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "References · 0" })).toBeTruthy();
+    expect(stored(client)[0]?.retired_at).toBeTruthy();
+
+    fireEvent.click(within(retired).getByRole("button", { name: "Restore palette-swatch" }));
+    expect(await screen.findByRole("region", { name: "guide references" })).toBeTruthy();
+    expect(stored(client)[0]?.retired_at).toBeNull();
+  });
+
+  test("adding a retired image again offers to restore it", async () => {
+    const client = await renderReferences();
+    await screen.findByRole("region", { name: "guide references" });
+    await addImage(pngFile([7, 7, 7], "seven.png"));
+    fireEvent.click(await screen.findByRole("button", { name: "Retire seven" }));
+    await screen.findByRole("region", { name: "retired references" });
+    await addImage(pngFile([7, 7, 7], "again.png"));
+    fireEvent.click(await screen.findByRole("button", { name: "RESTORE IT" }));
+    await waitFor(() => expect(stored(client)[1]?.retired_at).toBeNull());
+    expect(stored(client)).toHaveLength(2);
+  });
+});
+
 async function renderReferences(
   edit: (session: MemorySession) => void = () => undefined,
   referenceId?: string,
 ) {
-  const { services } = await openDemoServices(edit);
+  const { services, client } = await openDemoServices(edit);
   renderWithServices(
     services,
     <ReferencesScreen
@@ -109,6 +247,7 @@ async function renderReferences(
       navigate={vi.fn()}
     />,
   );
+  return client;
 }
 
 function addReference(session: MemorySession, entry: Partial<ReferenceEntry> & { id: string; file: string }) {

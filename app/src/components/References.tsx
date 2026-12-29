@@ -1,14 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import type { Reference, Round } from "../domain/studio.types";
 import { RouteLink } from "../routing/RouteLink";
 import type { Navigate } from "../routing/useRoute";
-import { formatDayMonthTime } from "../screens/history/formatDate";
+import { AddReference } from "./AddReference";
+import { ReferenceCard } from "./ReferenceCard";
 import styles from "./References.module.css";
 import { ReferenceViewer } from "./ReferenceViewer";
+import { describeReference } from "./referenceLabels";
 
 // === PUBLIC API ===
 
-export interface ReferenceGroupsProps {
+export interface SessionReferencesProps {
   references: readonly Reference[];
   /** The session's rounds, to say which was the first to be started with each reference. */
   rounds: readonly Round[];
@@ -17,21 +19,24 @@ export interface ReferenceGroupsProps {
 }
 
 /**
- * The session's references in full, grouped: fixed ones appear unaltered in every variant, guides steer the
- * look. Each opens at full size over the list, which stays where it was scrolled to.
+ * The session's references in full, and where the person adds, edits, retires and restores them (PRD-0014).
+ * Grouped: fixed ones appear unaltered in every variant, guides steer the look, retired ones are kept but no
+ * longer followed. Each opens at full size over the list, which stays where it was scrolled to.
  */
-export function ReferenceGroups({ references, rounds, focusedReferenceId }: ReferenceGroupsProps) {
+export function SessionReferences({ references, rounds, focusedReferenceId }: SessionReferencesProps) {
   const [openReferenceId, setOpenReferenceId] = useState<string | null>(null);
+  // The reference an add turned out to be already: marked in the list in place of the one the address names.
+  const [existingReferenceId, setExistingReferenceId] = useState<string | null>(null);
   const openReference = references.find((reference) => reference.id === openReferenceId);
-  if (references.length === 0) {
-    return null;
-  }
+  const markedId = existingReferenceId ?? focusedReferenceId;
   return (
     <div className={styles.groups}>
-      {GROUPS.map(({ role, title }) => {
-        const inGroup = references.filter((reference) => reference.role === role);
+      <AddReference onAlreadyAdded={setExistingReferenceId} />
+      {references.length === 0 ? <p className={styles.empty}>This session has no references yet.</p> : null}
+      {GROUPS.map(({ key, title }) => {
+        const inGroup = references.filter((reference) => groupOf(reference) === key);
         return inGroup.length === 0 ? null : (
-          <section key={role} aria-label={`${role} references`}>
+          <section key={key} aria-label={`${key} references`}>
             <h3 className={styles.groupTitle}>{title}</h3>
             <ul className={styles.list}>
               {inGroup.map((reference) => (
@@ -39,7 +44,7 @@ export function ReferenceGroups({ references, rounds, focusedReferenceId }: Refe
                   key={reference.id}
                   reference={reference}
                   rounds={rounds}
-                  isFocused={reference.id === focusedReferenceId}
+                  isFocused={reference.id === markedId}
                   onOpen={() => setOpenReferenceId(reference.id)}
                 />
               ))}
@@ -65,14 +70,15 @@ export interface ReferenceStripProps {
   navigate: Navigate;
 }
 
-/** A small row of thumbnails for the sheet heading; each leads to that reference in full. */
+/** A small row of thumbnails for the sheet heading: the references in use, each leading to itself in full. */
 export function ReferenceStrip({ references, workspaceId, navigate }: ReferenceStripProps) {
-  if (references.length === 0) {
+  const inUse = references.filter((reference) => !reference.isRetired);
+  if (inUse.length === 0) {
     return null;
   }
   return (
     <ul className={styles.strip} aria-label="References">
-      {references.map((reference) => (
+      {inUse.map((reference) => (
         <li key={reference.id}>
           <RouteLink
             className={styles.stripLink}
@@ -95,80 +101,14 @@ export function ReferenceStrip({ references, workspaceId, navigate }: ReferenceS
   );
 }
 
-/** "Since R2", or that no round has been started since the reference was added. */
-export function describeFirstRound(reference: Reference, rounds: readonly Round[]): string {
-  const addedAt = Date.parse(reference.addedAt);
-  const first = [...rounds]
-    .sort((left, right) => left.number - right.number)
-    .find((round) => Date.parse(round.createdAt) >= addedAt);
-  return first
-    ? `THE AGENT HAS HAD IT SINCE R${first.number}`
-    : "NO ROUND HAS BEEN STARTED SINCE IT WAS ADDED";
-}
-
 // === PRIVATE HELPERS ===
 
 const GROUPS = [
-  { role: "fixed", title: "FIXED · APPEARS UNALTERED" },
-  { role: "guide", title: "GUIDES · STEER THE LOOK" },
+  { key: "fixed", title: "FIXED · APPEARS UNALTERED" },
+  { key: "guide", title: "GUIDES · STEER THE LOOK" },
+  { key: "retired", title: "RETIRED · KEPT, NO LONGER FOLLOWED" },
 ] as const;
 
-interface ReferenceCardProps {
-  reference: Reference;
-  rounds: readonly Round[];
-  isFocused: boolean;
-  onOpen(): void;
-}
-
-function ReferenceCard({ reference, rounds, isFocused, onOpen }: ReferenceCardProps) {
-  const itemRef = useRef<HTMLLIElement>(null);
-  useEffect(() => {
-    if (isFocused) {
-      // Absent where there is no layout (tests).
-      itemRef.current?.scrollIntoView?.({ block: "center" });
-    }
-  }, [isFocused]);
-  return (
-    <li ref={itemRef} className={styles.item} data-focused={isFocused || undefined}>
-      {reference.isImage ? (
-        <button
-          type="button"
-          className={styles.open}
-          onClick={onOpen}
-          aria-label={`Open ${reference.id} at full size`}
-        >
-          <img className={styles.image} src={reference.imageUrl} alt={describeReference(reference)} />
-        </button>
-      ) : (
-        <p className={styles.file}>
-          <span className={styles.label}>FILE · NO PREVIEW</span> {reference.fileName}
-        </p>
-      )}
-      <div className={styles.details}>
-        {reference.note ? (
-          <p className={styles.note}>
-            <span className={styles.label}>YOUR NOTE</span> {reference.note}
-          </p>
-        ) : (
-          <p className={styles.label}>NO NOTE</p>
-        )}
-        <p className={styles.label}>
-          ADDED {formatDayMonthTime(reference.addedAt)} · {describeArrival(reference)}
-        </p>
-        <p className={styles.label}>{describeFirstRound(reference, rounds)}</p>
-      </div>
-    </li>
-  );
-}
-
-function describeArrival(reference: Reference): string {
-  switch (reference.provenance.kind) {
-    case "file":
-      return "A FILE THE AGENT WAS GIVEN";
-  }
-}
-
-function describeReference(reference: Reference): string {
-  const role = reference.role === "fixed" ? "Fixed reference" : "Guide reference";
-  return `${role}: ${reference.id}${reference.note ? `. Your note: ${reference.note}` : ""}`;
+function groupOf(reference: Reference): (typeof GROUPS)[number]["key"] {
+  return reference.isRetired ? "retired" : reference.role;
 }

@@ -20,8 +20,3 @@
   letter-spacing: -0.01em;
   color: var(--sel-text-primary);
 }
-
-.empty {
-  margin: 0;
-  color: var(--sel-text-secondary);
-}

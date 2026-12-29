@@ -28,6 +28,17 @@ describe("ContactSheetScreen", () => {
     expect(within(strip).getByRole("link").getAttribute("href")).toBe("/w/demo/references/palette-swatch");
   });
 
+  test("a retired reference is left out of the strip and of the header's count", async () => {
+    await renderSheet("01", (session) => {
+      const entry = session.session.references?.references[0];
+      if (entry) {
+        entry.retired_at = "2026-12-01T11:00:00.000Z";
+      }
+    });
+    expect(await screen.findByRole("link", { name: "Brief and references, 0 references" })).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "References" })).toBeNull();
+  });
+
   test("the header links to the brief and references and says how many references there are", async () => {
     await renderSheet("01");
     const link = await screen.findByRole("link", { name: "Brief and references, 1 reference" });

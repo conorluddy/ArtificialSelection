@@ -250,7 +250,7 @@ describe("judgments and judge endpoints", () => {
     });
     expect(readJudgments("02").locked).toBe(true);
     expect(JSON.parse(readFileSync(roundPath, "utf8"))).toMatchObject({
-      schema_version: "1.4.0",
+      schema_version: "1.5.0",
       next_direction: "refine",
     });
 
@@ -470,5 +470,82 @@ describe("events", () => {
     controller.abort();
     expect(received).toContain("event: open");
     expect(received).toContain("event: change");
+  });
+});
+
+describe("reference endpoints", () => {
+  const base = `${API_PREFIX}/sessions/refs`;
+  const png = solidPng(40, 30, [20, 120, 220]);
+  const manifest = () =>
+    JSON.parse(readFileSync(join(root, "selection/refs/references/references.json"), "utf8")).references;
+  const upload = (body: Buffer | string, headers: Record<string, string> = {}) =>
+    fetch(`${origin}${base}/references`, {
+      method: "POST",
+      headers: { [WRITE_HEADER]: "1", "content-type": "image/png", ...headers },
+      body: typeof body === "string" ? body : new Uint8Array(body),
+    });
+  const edit = (id: string, body: unknown) =>
+    fetch(`${origin}${base}/references/${id}`, {
+      method: "PUT",
+      headers: writeHeaders,
+      body: JSON.stringify(body),
+    });
+  beforeAll(() => {
+    cpSync(DEMO_FIXTURE_DIRECTORY, join(root, "selection", "refs"), { recursive: true });
+  });
+
+  test("POST adds the image as a guide named after the browser's file name, and GET serves it", async () => {
+    const added = await upload(png, { "x-selection-file-name": encodeURIComponent("Étude bleue.png") });
+    expect(added.status).toBe(200);
+    expect(await added.json()).toMatchObject({
+      created: true,
+      reference: {
+        id: "etude-bleue",
+        role: "guide",
+        note: null,
+        provenance: { kind: "page", file_name: "Étude bleue.png" },
+      },
+    });
+    const served = await get(`${base}/references/etude-bleue.png`);
+    expect(Buffer.from(await served.arrayBuffer())).toEqual(png);
+  });
+
+  test("POST of the same image stores nothing new and answers the existing reference", async () => {
+    const again = await upload(png);
+    expect(await again.json()).toMatchObject({ created: false, reference: { id: "etude-bleue" } });
+    expect(manifest()).toHaveLength(2);
+  });
+
+  test("PUT stores the person's note and role, retires and restores", async () => {
+    const saved = await edit("etude-bleue", {
+      role: "fixed",
+      note: "The type, not the colour",
+      retired: false,
+    });
+    expect(await saved.json()).toMatchObject({
+      changed: true,
+      reference: { role: "fixed", note: "The type, not the colour", set_on_page: ["note", "role"] },
+    });
+    await edit("etude-bleue", { role: "fixed", note: "The type, not the colour", retired: true });
+    expect(manifest()[1].retired_at).toBe("2026-12-02T12:00:00.000Z");
+    await edit("etude-bleue", { role: "fixed", note: "The type, not the colour", retired: false });
+    expect(manifest()[1].retired_at).toBeNull();
+  });
+
+  test("a PDF and an oversized image are refused with a reason, and the folder is unchanged", async () => {
+    const before = readdirSync(join(root, "selection/refs/references"));
+    const pdf = await upload("%PDF-1.7");
+    expect(pdf.status).toBe(400);
+    expect((await pdf.json()).error.code).toBe("STUDIO_REFERENCE_FORMAT");
+    const large = await upload(Buffer.concat([png, Buffer.alloc(10 * 1024 * 1024)]));
+    expect(large.status).toBe(413);
+    expect((await large.json()).error.message).toMatch(/at most 10 MB/);
+    expect(readdirSync(join(root, "selection/refs/references"))).toEqual(before);
+  });
+
+  test("writes need the write header, and an unknown reference or a malformed edit is refused", async () => {
+    expect((await upload(png, { [WRITE_HEADER]: "0" })).status).toBe(403);
+    expect((await edit("nope", { role: "guide", note: null, retired: false })).status).toBe(400);
+    expect((await edit("etude-bleue", { role: "loud" })).status).toBe(400);
   });
 });

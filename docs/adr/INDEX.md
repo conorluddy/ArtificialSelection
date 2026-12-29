@@ -14,3 +14,4 @@
 | [ADR-0009](0009-a-variant-s-flag-is-an-entry-in-the-round-s-judgments-file-and-the-contract-moves-to-1-3-0.md) | A variant's flag is an entry in the round's judgments file, and the contract moves to 1.3.0 | accepted | 2026-12-24 |
 | [ADR-0010](0010-merging-a-version-bump-to-main-publishes-it-to-npm-from-github-actions.md) | Merging a version bump to main publishes it to npm from GitHub Actions | accepted | 2026-12-26 |
 | [ADR-0011](0011-a-note-s-reference-images-are-files-in-the-round-folder-and-the-contract-moves-to-1-4-0.md) | A note's reference images are files in the round folder, and the contract moves to 1.4.0 | accepted | 2026-12-29 |
+| [ADR-0012](0012-a-reference-records-how-it-arrived-when-it-changed-and-whether-it-is-retired-and-the-contract-moves-to-1-5-0.md) | A reference records how it arrived, when it changed and whether it is retired, and the contract moves to 1.5.0 | accepted | 2026-12-29 |

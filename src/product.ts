@@ -8,6 +8,8 @@ export const PRODUCT_NAME = "Artificial Selection";
 export const API_PREFIX = "/__selection";
 /** A custom header on every write forces a browser preflight, so another site's page cannot write judgments. */
 export const WRITE_HEADER = "x-artificialselection";
+/** On an uploaded reference: the browser's name for the file, percent-encoded. Left out for a paste. */
+export const FILE_NAME_HEADER = "x-selection-file-name";
 
 export const ROOT_ENVIRONMENT_VARIABLE = "ARTIFICIAL_SELECTION_ROOT";
 export const PORT_ENVIRONMENT_VARIABLE = "ARTIFICIAL_SELECTION_PORT";

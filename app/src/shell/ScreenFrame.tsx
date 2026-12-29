@@ -85,12 +85,14 @@ export function ScreenFrame({
 
 // === PRIVATE HELPERS ===
 
-/** To the brief and references, with how many references the session has once that is known. */
+/** To the brief and references, with how many references are in use once that is known. */
 function ReferencesLink({ workspaceId, navigate }: { workspaceId: WorkspaceId; navigate: Navigate }) {
   const count = useStudioQuery(
     async (repository) => {
       const workspace = await repository.getWorkspace(workspaceId);
-      return workspace.ok ? succeed(workspace.value.references.length) : workspace;
+      return workspace.ok
+        ? succeed(workspace.value.references.filter((reference) => !reference.isRetired).length)
+        : workspace;
     },
     [workspaceId],
   );

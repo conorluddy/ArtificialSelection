@@ -1,6 +1,14 @@
-import { ATTACHMENT_REFUSALS, attachmentFileName, MAX_ATTACHMENT_BYTES } from "@session/contract";
+import {
+  ATTACHMENT_REFUSALS,
+  attachmentFileName,
+  MAX_ATTACHMENT_BYTES,
+  MAX_REFERENCE_UPLOAD_BYTES,
+  REFERENCE_REFUSALS,
+  SESSION_SCHEMA_VERSION,
+} from "@session/contract";
 import { IMAGE_HEADER_BYTES, readImageHeader } from "@session/imageHeader";
 import type { JudgmentsRecord } from "@session/records";
+import { applyReferenceEdit, pageReferenceEntry } from "@session/referenceRules";
 import {
   emptyJudgments,
   ensureJudgmentsEditable,
@@ -30,6 +38,8 @@ export interface MemorySessionClient extends SessionClient {
   failWritesWith: string | null;
   /** The address of an image attached through this client, for as long as the tab is open. */
   uploadedImageUrl(sessionId: string, directory: string, file: string): string | undefined;
+  /** The address of a reference added through this client, for as long as the tab is open. */
+  uploadedReferenceUrl(sessionId: string, file: string): string | undefined;
 }
 
 // === PUBLIC API ===
@@ -47,6 +57,8 @@ export function createMemorySessionClient(
   const uploads = new Map<string, string>();
   const uploadKey = (sessionId: string, directory: string, file: string) =>
     `${sessionId}/${directory}/${file}`;
+
+  const referenceKey = (sessionId: string, file: string) => `${sessionId}/references/${file}`;
 
   const client: MemorySessionClient = {
     sessions,
@@ -165,10 +177,62 @@ export function createMemorySessionClient(
       }
       return succeed({ file, width_px: size.widthPx, height_px: size.heightPx });
     },
+    async postReference(sessionId, image, fileName) {
+      const found = sessions.get(sessionId);
+      if (!found) {
+        return fail("not-found", `No session ${sessionId}.`);
+      }
+      if (client.failWritesWith) {
+        return fail("server-failed", client.failWritesWith, true);
+      }
+      if (image.size > MAX_REFERENCE_UPLOAD_BYTES) {
+        return fail("invalid-input", REFERENCE_REFUSALS.tooLarge);
+      }
+      const bytes = new Uint8Array(await image.arrayBuffer());
+      const header = readImageHeader(bytes.subarray(0, IMAGE_HEADER_BYTES));
+      if (!header) {
+        return fail("invalid-input", REFERENCE_REFUSALS.format);
+      }
+      const sha256 = await sha256Of(bytes);
+      const entries = found.session.references?.references ?? [];
+      const existing = entries.find((entry) => entry.sha256 === sha256);
+      if (existing) {
+        return succeed({ reference: structuredClone(existing), created: false });
+      }
+      const reference = pageReferenceEntry({ entries, fileName, format: header.format, sha256, now: now() });
+      found.session.references = {
+        schema_version: SESSION_SCHEMA_VERSION,
+        references: [...entries, reference],
+      };
+      if (typeof URL.createObjectURL === "function") {
+        uploads.set(referenceKey(sessionId, reference.file), URL.createObjectURL(image));
+      }
+      return succeed({ reference: structuredClone(reference), created: true });
+    },
+    async putReference(sessionId, referenceId, edit) {
+      const manifest = sessions.get(sessionId)?.session.references;
+      const existing = manifest?.references.find((entry) => entry.id === referenceId);
+      if (!manifest || !existing) {
+        return fail(
+          "invalid-input",
+          `Session ${sessionId} has no reference "${referenceId}". Reload the page.`,
+        );
+      }
+      if (client.failWritesWith) {
+        return fail("server-failed", client.failWritesWith, true);
+      }
+      const reference = applyReferenceEdit(existing, edit, now());
+      manifest.references = manifest.references.map((entry) =>
+        entry.id === referenceId ? reference : entry,
+      );
+      return succeed({ reference: structuredClone(reference) });
+    },
     uploadedImageUrl: (sessionId, directory, file) => uploads.get(uploadKey(sessionId, directory, file)),
+    uploadedReferenceUrl: (sessionId, file) => uploads.get(referenceKey(sessionId, file)),
     variantImageUrl: (sessionId, directory, image) =>
       `/__selection/sessions/${sessionId}/rounds/${directory}/${image}`,
-    referenceImageUrl: (sessionId, file) => `/__selection/sessions/${sessionId}/references/${file}`,
+    referenceImageUrl: (sessionId, file) =>
+      client.uploadedReferenceUrl(sessionId, file) ?? `/__selection/sessions/${sessionId}/references/${file}`,
     attachmentImageUrl: (sessionId, directory, file) =>
       client.uploadedImageUrl(sessionId, directory, file) ??
       `/__selection/sessions/${sessionId}/rounds/${directory}/attachments/${file}`,

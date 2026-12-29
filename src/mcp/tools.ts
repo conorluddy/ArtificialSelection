@@ -17,6 +17,7 @@ import {
   sessionIdSchema,
   variantInputSchema,
 } from "../session/records.js";
+import { referencesInUse } from "../session/referenceReport.js";
 import { addReference } from "../session/references.js";
 import type { Result, StudioError } from "../session/result.js";
 import {
@@ -33,6 +34,7 @@ import { addVariant, readVariantRecords } from "../session/variants.js";
 import {
   feedbackGuidance,
   handoverGuidance,
+  keptReferenceGuidance,
   pendingGuidance,
   roundGuidance,
   TOOL_DESCRIPTIONS,
@@ -123,6 +125,7 @@ export function registerTools(server: McpServer, dependencies: ToolDependencies)
               added.reference.file,
             ),
           },
+          ...(added.kept.length > 0 ? { guidance: keptReferenceGuidance(added.kept) } : {}),
         })),
       ),
   );
@@ -141,7 +144,12 @@ export function registerTools(server: McpServer, dependencies: ToolDependencies)
             ...started,
             categories: activeCategories(readCategories(sessionDirectoryFor(context.rootDirectory, session))),
           },
-          guidance: roundGuidance(started.round, started.max_variants, started.previous_direction),
+          guidance: roundGuidance(started.round, started.max_variants, started.previous_direction, {
+            hasChanges:
+              started.round > 1 &&
+              (started.references_retired.length > 0 ||
+                started.references.some((reference) => reference.state !== "unchanged")),
+          }),
         })),
       ),
   );
@@ -255,12 +263,7 @@ function describeOpenedSession(
 ): { data: unknown; guidance: string } {
   const description = describeSession(opened.path);
   const latest = description.rounds.at(-1);
-  const references = (description.references?.references ?? []).map(({ id, role, note, file }) => ({
-    id,
-    role,
-    note,
-    path: join(opened.path, SESSION_PATHS.references, file),
-  }));
+  const references = referencesInUse(opened.path);
   const data = {
     session: opened.session,
     created: opened.created,
@@ -317,6 +320,7 @@ async function describeFeedback(
     guidance: feedbackGuidance({
       direction: feedback.next_direction,
       hasNothingToCorrect: feedback.person_note === null && feedback.judgments.judgments.length === 0,
+      hasReferenceChanges: feedback.references_changed.length > 0,
     }),
   };
 }

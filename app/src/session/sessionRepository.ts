@@ -170,6 +170,15 @@ export function createSessionRepository(options: SessionRepositoryOptions): Sess
     return succeed({ data: result.data, ...result.mutation });
   };
 
+  const domainReference = (entry: ReferenceEntry) =>
+    toReference(entry, client.referenceImageUrl(sessionId, entry.file));
+  /** Puts a reference the server answered with into the list, in place of the one with its id or at the end. */
+  const keepReference = (entry: ReferenceEntry) => {
+    referenceEntries = referenceEntries.some((existing) => existing.id === entry.id)
+      ? referenceEntries.map((existing) => (existing.id === entry.id ? entry : existing))
+      : [...referenceEntries, entry];
+  };
+
   const regionOwner = (regionId: string) => allRegions().find((entry) => entry.region.id === regionId);
 
   const repository: SessionRepository = {
@@ -223,12 +232,53 @@ export function createSessionRepository(options: SessionRepositoryOptions): Sess
         workspaceOf(
           sessionId,
           loaded.value,
-          referenceEntries.map((entry) =>
-            toReference(entry, client.referenceImageUrl(sessionId, entry.file)),
-          ),
+          referenceEntries.map(domainReference),
           categoryList().map((category) => category.id),
         ),
       );
+    },
+
+    async addReference(image, fileName, details) {
+      const posted = await client.postReference(sessionId, image, fileName);
+      if (!posted.ok) {
+        return posted;
+      }
+      let entry = posted.value.reference;
+      const hasDetails = details.role !== entry.role || (details.note ?? "").trim() !== "";
+      if (posted.value.created) {
+        keepReference(entry);
+        if (hasDetails) {
+          // The image is in; if this fails it stays, as a guide with no note, for the person to edit.
+          const detailed = await client.putReference(sessionId, entry.id, { ...details, retired: false });
+          if (!detailed.ok) {
+            return detailed;
+          }
+          entry = detailed.value.reference;
+          keepReference(entry);
+        }
+      }
+      return succeed({
+        data: { reference: domainReference(entry), isNew: posted.value.created },
+        changes: posted.value.created ? [{ action: "created", record: "reference", id: entry.id }] : [],
+        warnings: [],
+      });
+    },
+
+    async updateReference(id, edit) {
+      const saved = await client.putReference(sessionId, id, {
+        role: edit.role,
+        note: edit.note,
+        retired: edit.isRetired,
+      });
+      if (!saved.ok) {
+        return saved;
+      }
+      keepReference(saved.value.reference);
+      return succeed({
+        data: domainReference(saved.value.reference),
+        changes: [{ action: "updated", record: "reference", id }],
+        warnings: [],
+      });
     },
 
     async updateWorkspace(id, edit) {
