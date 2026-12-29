@@ -16,6 +16,7 @@ import {
   sessionBriefSchema,
   sessionIdSchema,
 } from "./records.js";
+import { type ReportedReference, referencesForRound } from "./referenceReport.js";
 import { fail, failWithIssues, ok, type Result } from "./result.js";
 import { emptyJudgments, markRoundReady, startRound } from "./roundStatus.js";
 import {
@@ -56,6 +57,10 @@ export interface StartedRound {
   canvas: SessionBrief["canvas"];
   /** The direction the person sent with the round before this one; null for round 1 or when they chose none. */
   previous_direction: RoundDirection | null;
+  /** Every reference in use, each new, changed or unchanged since the round before this one was started. */
+  references: ReportedReference[];
+  /** The ids of the references the person retired since then: no longer followed. */
+  references_retired: string[];
 }
 
 export interface ReadiedRound {
@@ -189,6 +194,7 @@ export function startNextRound(context: StudioContext, session: string): Result<
     max_variants: round.max_variants,
     canvas: brief.canvas,
     previous_direction: latest?.next_direction ?? null,
+    ...referencesForRound(directory, latest?.created_at ?? null),
   });
 }
 

@@ -52,6 +52,24 @@ export const sessionBriefSchema = briefInputSchema.extend({
 /** fixed: appears unaltered in every variant. guide: steers the look only. */
 export const referenceRoleSchema = z.enum(["fixed", "guide"]);
 
+/** How a reference arrived. It says where the file came from when it was added; nothing checks it later. */
+export const referenceProvenanceSchema = z.discriminatedUnion("kind", [
+  /** A file the agent was given. */
+  z.strictObject({ kind: z.literal("file"), source_path: z.string().min(1) }),
+  /** An image the person added on the review page; `file_name` is the browser's name for it, null for a paste. */
+  z.strictObject({ kind: z.literal("page"), file_name: z.string().min(1).nullable() }),
+  /** A variant's image, of this session or another under the same root. */
+  z.strictObject({
+    kind: z.literal("variant"),
+    session: sessionIdSchema,
+    round: z.int().min(1).max(99),
+    variant_id: z.string().regex(VARIANT_ID_PATTERN),
+  }),
+]);
+
+/** What the person can set on the review page, and the agent's tool then leaves alone. */
+export const referencePageFieldSchema = z.enum(["note", "role"]);
+
 export const referenceEntrySchema = z.strictObject({
   id: z.string().regex(VARIANT_ID_PATTERN),
   /** A file name inside references/. */
@@ -59,10 +77,23 @@ export const referenceEntrySchema = z.strictObject({
   role: referenceRoleSchema,
   /** sha256 of the copied file, so a changed file is caught. */
   sha256: z.string().regex(/^[0-9a-f]{64}$/),
-  provenance: z.strictObject({ kind: z.literal("file"), source_path: z.string().min(1) }),
+  provenance: referenceProvenanceSchema,
   /** The person's own words about it, kept apart from anything the agent observes. */
   note: z.string().nullable(),
   added_at: timestamp,
+  /** When the note, the role or the retirement last changed. Absent, as in every entry before 1.5.0: never. */
+  changed_at: timestamp.optional(),
+  /** When the person retired it: kept, shown, no longer followed. Absent or null: in use. */
+  retired_at: timestamp.nullable().optional(),
+  /** Which of the note and the role the person last set on the review page. Absent: neither. */
+  set_on_page: z.array(referencePageFieldSchema).optional(),
+});
+
+/** What the review page sends to change a reference: all of what the person can set. */
+export const referenceEditSchema = z.strictObject({
+  role: referenceRoleSchema,
+  note: z.string().nullable(),
+  retired: z.boolean(),
 });
 
 export const referenceManifestSchema = z.strictObject({
@@ -282,6 +313,8 @@ export type BriefInput = z.infer<typeof briefInputSchema>;
 export type SessionBrief = z.infer<typeof sessionBriefSchema>;
 export type ReferenceRole = z.infer<typeof referenceRoleSchema>;
 export type ReferenceEntry = z.infer<typeof referenceEntrySchema>;
+export type ReferenceProvenance = z.infer<typeof referenceProvenanceSchema>;
+export type ReferenceEdit = z.infer<typeof referenceEditSchema>;
 export type ReferenceManifest = z.infer<typeof referenceManifestSchema>;
 export type CategoryRecord = z.infer<typeof categoryRecordSchema>;
 export type CategoriesRecord = z.infer<typeof categoriesRecordSchema>;

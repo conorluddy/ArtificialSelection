@@ -36,7 +36,7 @@ function stored(location: RoundLocation, bytes: Uint8Array): AttachmentRecord {
 /** Round 02's judgments with one region and one judgment citing `attachments`. */
 function judgmentsCiting(attachments: AttachmentRecord[] | undefined) {
   return {
-    schema_version: "1.4.0",
+    schema_version: "1.5.0",
     round: 2,
     locked: false,
     regions: [

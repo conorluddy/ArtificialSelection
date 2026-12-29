@@ -9,6 +9,7 @@ import {
   judgmentsRecordSchema,
   type RoundDirection,
 } from "./records.js";
+import { type ChangedReference, referencesChangedSince } from "./referenceReport.js";
 import { fail, ok, type Result } from "./result.js";
 import { readJson } from "./sessionFiles.js";
 import {
@@ -47,6 +48,8 @@ export interface JudgedFeedback {
   judgments: Omit<JudgmentsRecord, "flags" | "judgments"> & { judgments: FeedbackJudgment[] };
   /** The person's verdict on whole variants: pick or reject. A variant not listed has no flag. */
   flags: FlagRecord[];
+  /** The references the person added, changed or retired since this round was started. */
+  references_changed: ChangedReference[];
 }
 
 export interface PendingFeedback {
@@ -112,6 +115,7 @@ export function readFeedback(context: StudioContext, session: string): Result<Fe
       judgments: regionJudgments.judgments.map((judgment) => withAttachmentPaths(judgment, roundDirectory)),
     },
     flags,
+    references_changed: referencesChangedSince(found.value.directory, latest.created_at),
   });
 }
 

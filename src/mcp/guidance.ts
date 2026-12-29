@@ -10,7 +10,7 @@ export const SERVER_INSTRUCTIONS = `Artificial Selection is a review surface for
 
 The loop:
 1. open_session with a session name and a brief (title, direction, required_copy, canvas). It returns the review URL. Call it with only the name to reopen a session.
-2. add_reference for each file the person gave you. Read the references before choosing a look.
+2. add_reference for each file the person gave you. Read the references before choosing a look. The person can also add, change and retire references on the review page at any time: start_round returns every one in use, and get_feedback what changed.
 3. start_round. It returns the folder for this round's images and how many to make.
 4. Render each variant at exactly the canvas size, with the required copy verbatim, then add_variant for each.
 5. Look at every variant at full size, fix what fails, then ready_round with a summary of what changed and why.
@@ -26,15 +26,15 @@ export const TOOL_DESCRIPTIONS = {
   open_session:
     "Create a design session from a brief, or reopen an existing one by name. Call this first: when the person wants design directions for a brief, or wants to continue an earlier session. Returns the session folder, the review URL to give the person, the person's categories and where the session stands. Safe to repeat: the same name and brief change nothing; a different brief for an existing name is refused.",
   add_reference:
-    "Copy a reference file the person gave you (a logo, a palette, an example they like) into the session. role is `fixed` when it must appear unaltered in every variant, `guide` when it only steers the look. note is the person's own words about it, verbatim; never put your own observations there. Call it again with the same file to record their note later. Ask the person for a missing reference rather than inventing one.",
+    "Copy a reference file the person gave you (a logo, a palette, an example they like) into the session. role is `fixed` when it must appear unaltered in every variant, `guide` when it only steers the look. note is the person's own words about it, verbatim; never put your own observations there. Call it again with the same file to record their note later. A note or role the person set on the review page is kept, and a reference they retired stays retired: the result says so in `kept`. A path that is a variant's image is recorded as that variant. Ask the person for a missing reference rather than inventing one.",
   start_round:
-    "Open the next round for rendering. Call it after open_session for the first round, and after get_feedback returns judgments for each later round. Returns the folder to write this round's images into, the canvas size, the limit on variants, the person's categories with their guidance as it stands now, and previous_direction: how widely the person asked this round to explore (wild, explore, refine or polish), or null when they chose nothing. Refused until the previous round has been judged.",
+    "Open the next round for rendering. Call it after open_session for the first round, and after get_feedback returns judgments for each later round. Returns the folder to write this round's images into, the canvas size, the limit on variants, the person's categories with their guidance as it stands now, references (every reference in use with its path, role, note and whether it is new, changed or unchanged since the last round; the person can add and change them on the review page), references_retired, and previous_direction: how widely the person asked this round to explore (wild, explore, refine or polish), or null when they chose nothing. Refused until the previous round has been judged.",
   add_variant:
     "Register one rendered image as a variant of the round you are rendering. Call it once per image, as each is finished: the person sees it appear. The image must be a PNG, JPEG or WebP at exactly the brief's canvas size; one outside the round's folder is copied in. Record how it was made (tool, settings, seed) and, from round two on, the IDs of the judgments it responds to. Pass an existing id to replace a variant you re-rendered.",
   ready_round:
     "Finish the round and hand it to the person. Call it once every variant is added and you have looked at each at full size. summary says what changed since the last round, why, and why this many variants; the person reads it beside the designs, so write short paragraphs with a line break between them, one per point. Validates the whole round; if it reports problems, fix them and call it again.",
   get_feedback:
-    "Read the person's judgments on the latest round. Call it after ready_round and after telling the person the review URL. Waits up to wait_seconds for them to press Send to agent, then returns either their judgments with a crop of each marked region and the path of each image they attached to a note, flags (the whole designs they picked or rejected), next_direction (how widely they asked the next round to explore, or null) and how to act on them, or status `pending`. Pending is normal: call again, or stop and wait for the person to say they have sent it.",
+    "Read the person's judgments on the latest round. Call it after ready_round and after telling the person the review URL. Waits up to wait_seconds for them to press Send to agent, then returns either their judgments with a crop of each marked region and the path of each image they attached to a note, flags (the whole designs they picked or rejected), next_direction (how widely they asked the next round to explore, or null), references_changed (the references they added, changed or retired while the round was open) and how to act on them, or status `pending`. Pending is normal: call again, or stop and wait for the person to say they have sent it.",
   list_sessions:
     "List the design sessions under this server's root, newest first, with each one's latest round and its status. Use it when the person refers to an earlier session, or to find a name to reopen.",
 } as const;
@@ -53,10 +53,29 @@ const RENDERING_METHOD = `Making the variants:
 const REFINE_FROM_SOURCE =
   "When a variant refines an earlier one, start from that variant's saved source and change it; do not redraw it from nothing.";
 
-/** With start_round: how many variants to make, how to make them, and what to check before ready_round. */
-export function roundGuidance(round: number, maxVariants: number, direction: RoundDirection | null): string {
+/** How to treat references the person added, changed or retired on the review page during a session. */
+const REFERENCE_CHANGES = `Open every reference that is new or changed before you render. A reference added during the session ranks with those given at the start, and its note is the person's own words. A role that changed applies from this round: fixed appears unaltered in every variant, guide only steers the look. A retired reference is no longer followed: stop drawing on it, and do not add it again.`;
+
+/** With add_reference, when something the request asked for was left as the person set it. */
+export function keptReferenceGuidance(kept: readonly string[]): string {
+  return `Left as the person set it on the review page:\n${kept.map((line) => `- ${line}`).join("\n")}\nFollow the reference as returned here. If the person has since told you something different, ask them to change it on the review page.`;
+}
+
+/**
+ * With start_round: how many variants to make, how to make them, and what to check before ready_round.
+ * `references.hasChanges` is a later round whose references are not all as they were when the last one started.
+ */
+export function roundGuidance(
+  round: number,
+  maxVariants: number,
+  direction: RoundDirection | null,
+  references: { hasChanges: boolean } = { hasChanges: false },
+): string {
   const method = round === 1 ? RENDERING_METHOD : `${RENDERING_METHOD}\n${REFINE_FROM_SOURCE}`;
-  return `${breadthAdvice(round, maxVariants, direction)}
+  const referenceChanges = references.hasChanges
+    ? `\n\nThe references changed since the last round: see state on each entry of references, and references_retired. ${REFERENCE_CHANGES}`
+    : "";
+  return `${breadthAdvice(round, maxVariants, direction)}${referenceChanges}
 
 ${method}
 
@@ -70,8 +89,10 @@ Before ready_round, look at every variant at full size, not as a contact sheet: 
 export function feedbackGuidance(input: {
   direction: RoundDirection | null;
   hasNothingToCorrect: boolean;
+  /** The person added, changed or retired a reference while the round was open. */
+  hasReferenceChanges?: boolean;
 }): string {
-  const { direction, hasNothingToCorrect } = input;
+  const { direction, hasNothingToCorrect, hasReferenceChanges = false } = input;
   const unsteered = direction
     ? "the direction decides what happens to these."
     : "Spend the round's exploratory variants here, on new directions with an empty responds_to.";
@@ -89,7 +110,11 @@ export function feedbackGuidance(input: {
 - What outranks what: person_note (the person's note on the whole round), the fixed references and the required copy outrank the direction (next_direction) when one was sent, and the direction outranks your reading of the ratings.
 - If the same trait is liked in one place and disliked in another, resolve it region by region and say so in the next summary.
 - Use only judgment ids that appear here. Never invent one.
-- Never invent figures on a variant. Use the person's data and list each in the variant's claims, or mark the copy as placeholder.`;
+- Never invent figures on a variant. Use the person's data and list each in the variant's claims, or mark the copy as placeholder.${
+    hasReferenceChanges
+      ? `\n- references_changed lists the references the person added, changed or retired while this round was open. ${REFERENCE_CHANGES}`
+      : ""
+  }`;
   if (!direction) {
     return rules;
   }
