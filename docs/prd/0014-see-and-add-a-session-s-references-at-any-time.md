@@ -1,7 +1,7 @@
 ---
 id: PRD-0014
 title: "See and add a session's references at any time"
-status: draft
+status: approved
 date: "2026-12-29"
 ---
 
