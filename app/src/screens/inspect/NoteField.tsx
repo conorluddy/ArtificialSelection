@@ -64,16 +64,17 @@ export function NoteField({ label, value, onValueChange, onBlur, onPasteImages }
           onBlur?.(event);
         }}
       />
-      <input
-        type="color"
-        className={styles.colourPick}
-        aria-label={`Insert a colour: ${label}`}
-        title="Insert a colour"
-        onClick={() => {
-          picked.current = null;
-        }}
-        onChange={(event) => insertColour(event.target.value)}
-      />
+      <label className={styles.colourPick} title="Insert a colour">
+        <span aria-hidden="true">COLOUR</span>
+        <input
+          type="color"
+          aria-label={`Insert a colour: ${label}`}
+          onClick={() => {
+            picked.current = null;
+          }}
+          onChange={(event) => insertColour(event.target.value)}
+        />
+      </label>
     </div>
   );
 }

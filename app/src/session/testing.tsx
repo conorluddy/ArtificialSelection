@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { JudgmentsRecord, RoundRecord, VariantRecord } from "@session/records";
 import { solidPng } from "@session/testing";
 import { render } from "@testing-library/react";
-import type { ReactElement } from "react";
+import { type ReactElement, StrictMode } from "react";
 import { asId, type WorkspaceId } from "../domain/ids";
 import type { Result } from "../domain/result";
 import {
@@ -66,10 +66,13 @@ export async function openDemoServices(
 }
 
 export function renderWithServices(services: StudioServices, screen: ReactElement) {
+  // In StrictMode, as the page itself runs in development: effects that are not safe to run twice show up here.
   return render(
-    <StudioServicesTestProvider services={services}>
-      <ThemeProvider>{screen}</ThemeProvider>
-    </StudioServicesTestProvider>,
+    <StrictMode>
+      <StudioServicesTestProvider services={services}>
+        <ThemeProvider>{screen}</ThemeProvider>
+      </StudioServicesTestProvider>
+    </StrictMode>,
   );
 }
 

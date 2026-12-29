@@ -89,7 +89,23 @@ export function NoteEditor({ note, subject, onSave, onPasteImages }: NoteEditorP
   );
 }
 
-/** Calls the ref's latest function, if any, when the component unmounts. */
+/**
+ * Calls the ref's latest function, if any, once the component has unmounted for good. In development React
+ * unmounts and remounts every component once as it first appears; that is not the person leaving, so the call
+ * waits a moment and is dropped when the component is back.
+ */
 export function useRunOnUnmount(pending: { current: (() => void) | null }) {
-  useEffect(() => () => pending.current?.(), [pending]);
+  // Counts mounts. A cleanup acts only if no mount has followed it, however late its turn comes.
+  const mountCount = useRef(0);
+  useEffect(() => {
+    mountCount.current += 1;
+    const thisMount = mountCount.current;
+    return () => {
+      queueMicrotask(() => {
+        if (mountCount.current === thisMount) {
+          pending.current?.();
+        }
+      });
+    };
+  }, [pending]);
 }
