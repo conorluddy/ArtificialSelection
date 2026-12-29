@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+<title>Artificial Selection</title>
+<rect width="240" height="240" rx="48" fill="#FFF9EE"/>
+<rect transform="translate(83 98) rotate(-22)" x="-57" y="-69" width="113" height="137" rx="20" fill="#121110" stroke="#FFF9EE" stroke-width="13"/>
+<rect transform="translate(121 115) rotate(-10)" x="-57" y="-69" width="113" height="137" rx="20" fill="#121110" stroke="#FFF9EE" stroke-width="13"/>
+<rect transform="translate(159 143) rotate(9)" x="-57" y="-69" width="113" height="137" rx="20" fill="#F52A0B" stroke="#FFF9EE" stroke-width="13"/>
+</svg>
