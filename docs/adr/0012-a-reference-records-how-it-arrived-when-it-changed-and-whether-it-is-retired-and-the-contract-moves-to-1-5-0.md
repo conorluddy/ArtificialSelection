@@ -1,7 +1,7 @@
 ---
 id: ADR-0012
 title: A reference records how it arrived, when it changed and whether it is retired, and the contract moves to 1.5.0
-status: proposed
+status: accepted
 date: "2026-12-29"
 prd: PRD-0014
 ---
