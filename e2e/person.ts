@@ -24,7 +24,9 @@ export async function markRegionAndRate(
   ).toBeVisible();
   if (options.unsavedNote) {
     await popover.getByRole("button", { name: `Add note on ${options.category}` }).click();
-    await popover.getByRole("textbox", { name: `Note on ${options.category}` }).fill(options.unsavedNote);
+    await popover
+      .getByRole("textbox", { name: `Note on ${options.category}`, exact: true })
+      .fill(options.unsavedNote);
   }
   await popover.getByRole("button", { name: "Done" }).click();
   await expect(popover).toBeHidden();
@@ -37,7 +39,7 @@ export async function markRegionAndNote(
 ): Promise<void> {
   const popover = await drawRegion(page, options.from, options.to);
   await popover.getByRole("button", { name: `Add note on ${options.category}` }).click();
-  await popover.getByRole("textbox", { name: `Note on ${options.category}` }).fill(options.note);
+  await popover.getByRole("textbox", { name: `Note on ${options.category}`, exact: true }).fill(options.note);
   await popover.getByRole("button", { name: "Done" }).click();
   await expect(popover).toBeHidden();
 }
