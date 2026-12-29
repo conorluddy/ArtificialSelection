@@ -163,6 +163,19 @@ describe("a judgment citing an image", () => {
     ]);
   });
 
+  test("a change that keeps the image's size is still reported, after the session was checked once", () => {
+    const { session } = rootWithDemoSession();
+    const attachment = stored(locate(session, "02"), RED);
+    putJudgments(locate(session, "02"), judgmentsCiting([attachment]));
+    expect(validateSession(session)).toEqual([]);
+    const sameSize = solidPng(40, 30, [30, 200, 30]);
+    expect(sameSize.byteLength).toBe(RED.byteLength);
+    writeFileSync(join(session, "rounds/02/attachments", attachment.file), sameSize);
+    expect(validateSession(session).map((issue) => issue.code)).toEqual(["STUDIO_ATTACHMENT_CHANGED"]);
+    writeFileSync(join(session, "rounds/02/attachments", attachment.file), RED);
+    expect(validateSession(session)).toEqual([]);
+  });
+
   test("a session written before attachments existed is still valid", () => {
     const { session } = rootWithDemoSession();
     expect(validateSession(session)).toEqual([]);

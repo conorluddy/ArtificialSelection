@@ -12,7 +12,7 @@ import {
 } from "./records.js";
 import type { LoadedRound, LoadedSession, SessionIssue } from "./session.types.js";
 import { checkSession } from "./sessionCheck.js";
-import { listDirectories, listFiles, listFilesRecursively, sha256OfFile } from "./sessionFiles.js";
+import { listDirectories, listFiles, listFilesRecursively, sha256OfUnchangedFile } from "./sessionFiles.js";
 
 // Reads one <root>/selection/<session>/ folder from disk. Each JSON file is checked against its schema; the
 // cross-file rules are in sessionCheck.ts. Nothing here writes.
@@ -157,7 +157,7 @@ function readDocument<Schema extends z.ZodType>(
 function hashFiles(directory: string): Map<string, string> {
   const hashes = new Map<string, string>();
   for (const name of listFiles(directory)) {
-    hashes.set(name, sha256OfFile(join(directory, name)));
+    hashes.set(name, sha256OfUnchangedFile(join(directory, name)));
   }
   return hashes;
 }
