@@ -16,3 +16,4 @@
 | [PRD-0011](0011-finish-a-session-with-a-chosen-design.md) | Finish a session with a chosen design | approved | 2026-12-24 |
 | [PRD-0012](0012-review-animated-variants.md) | Review animated variants | draft | 2026-12-24 |
 | [PRD-0013](0013-say-exactly-what-you-mean-in-a-note-reference-images-and-exact-colours.md) | Say exactly what you mean in a note: reference images and exact colours | approved | 2026-12-29 |
+| [PRD-0014](0014-see-and-add-a-session-s-references-at-any-time.md) | See and add a session's references at any time | approved | 2026-12-29 |
