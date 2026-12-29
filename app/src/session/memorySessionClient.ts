@@ -1,4 +1,4 @@
-import { attachmentFileName, MAX_ATTACHMENT_BYTES } from "@session/contract";
+import { ATTACHMENT_REFUSALS, attachmentFileName, MAX_ATTACHMENT_BYTES } from "@session/contract";
 import { IMAGE_HEADER_BYTES, readImageHeader } from "@session/imageHeader";
 import type { JudgmentsRecord } from "@session/records";
 import {
@@ -150,12 +150,12 @@ export function createMemorySessionClient(
         return fail("locked", editable.error.message);
       }
       if (image.size > MAX_ATTACHMENT_BYTES) {
-        return fail("invalid-input", TOO_LARGE);
+        return fail("invalid-input", ATTACHMENT_REFUSALS.tooLarge);
       }
       const bytes = new Uint8Array(await image.arrayBuffer());
       const size = readImageHeader(bytes.subarray(0, IMAGE_HEADER_BYTES));
       if (!size) {
-        return fail("invalid-input", NOT_AN_IMAGE);
+        return fail("invalid-input", ATTACHMENT_REFUSALS.format);
       }
       const file = attachmentFileName(await sha256Of(bytes), size.format);
       const key = uploadKey(sessionId, directory, file);
@@ -183,10 +183,6 @@ export function createMemorySessionClient(
 }
 
 // === PRIVATE HELPERS ===
-
-const megabytes = Math.round(MAX_ATTACHMENT_BYTES / (1024 * 1024));
-const TOO_LARGE = `The image is over ${megabytes} MB. Attach a smaller one.`;
-const NOT_AN_IMAGE = "That file is not a PNG, JPEG or WebP image. Attach one of those.";
 
 async function sha256Of(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));

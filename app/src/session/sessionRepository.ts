@@ -1,4 +1,9 @@
-import { DEFAULT_CATEGORIES, DEFAULT_MAX_VARIANTS, MAX_ATTACHMENTS_PER_JUDGMENT } from "@session/contract";
+import {
+  ATTACHMENT_REFUSALS,
+  DEFAULT_CATEGORIES,
+  DEFAULT_MAX_VARIANTS,
+  MAX_ATTACHMENTS_PER_JUDGMENT,
+} from "@session/contract";
 import type { CategoriesRecord, JudgmentsRecord, ReferenceEntry, SessionBrief } from "@session/records";
 import { emptyJudgments, ensureJudgmentsEditable } from "@session/roundStatus";
 import type { SessionIssue } from "@session/session.types";
@@ -465,10 +470,7 @@ export function createSessionRepository(options: SessionRepositoryOptions): Sess
         return fail("invalid-input", "A judgment needs a rating, a note or an image; delete it to clear it.");
       }
       if (attachments.length > MAX_ATTACHMENTS_PER_JUDGMENT) {
-        return fail(
-          "invalid-input",
-          `A note holds at most ${MAX_ATTACHMENTS_PER_JUDGMENT} images. Remove one before adding another.`,
-        );
+        return fail("invalid-input", ATTACHMENT_REFUSALS.tooMany);
       }
       const timestamp = now();
       const judgment: Judgment = {

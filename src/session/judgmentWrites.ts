@@ -96,7 +96,12 @@ export function judgeRound(
     restoreJudgments();
     return failWithIssues(issues[0]?.code ?? "STUDIO_SCHEMA_INVALID", "Round not sent", issues);
   }
-  // Only once the round is certainly sent: a refused send must leave every upload where it was.
-  removeUncitedAttachments(roundDirectory, locked);
+  // Only once the round is certainly sent: a refused send must leave every upload where it was. The round is
+  // sent whether or not this tidying works, and a file left behind breaks no rule.
+  try {
+    removeUncitedAttachments(roundDirectory, locked);
+  } catch {
+    // Nothing to report: the send succeeded.
+  }
   return ok(describeRound(roundDirectory, judged.value));
 }

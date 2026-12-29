@@ -145,6 +145,16 @@ export function attachmentFileName(sha256: string, format: "png" | "jpeg" | "web
 }
 export const MAX_ATTACHMENTS_PER_JUDGMENT = 4;
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+/** How many images a ready round keeps that no judgment cites yet; storing another removes the oldest beyond it. */
+export const MAX_UNCITED_ATTACHMENTS = 16;
+
+/** Why an image is not taken, in the same words from the server and from the page with no server behind it. */
+export const ATTACHMENT_REFUSALS = {
+  format:
+    "Only a PNG, JPEG or WebP image can be attached to a note. Save or export the image as one of those and attach it again.",
+  tooLarge: `An image on a note can be at most ${MAX_ATTACHMENT_BYTES / (1024 * 1024)} MB. Attach a smaller copy, or a crop of the part that matters.`,
+  tooMany: `A note holds at most ${MAX_ATTACHMENTS_PER_JUDGMENT} images. Remove one before adding another.`,
+} as const;
 
 /** rounds/01, rounds/02 … for a round number. */
 export function roundDirectoryName(roundNumber: number): string {

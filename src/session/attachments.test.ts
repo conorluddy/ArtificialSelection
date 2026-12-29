@@ -1,8 +1,8 @@
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { addAttachment } from "./attachments.js";
-import { MAX_ATTACHMENT_BYTES } from "./contract.js";
+import { MAX_ATTACHMENT_BYTES, MAX_UNCITED_ATTACHMENTS } from "./contract.js";
 import { readFeedback } from "./feedback.js";
 import { judgeRound, putJudgments, type RoundLocation } from "./judgmentWrites.js";
 import { validateSession } from "./readSession.js";
@@ -115,6 +115,45 @@ describe("storing an image for a note", () => {
     const refused = addAttachment(locate(session, "01"), RED);
     expect(refused).toMatchObject({ ok: false, error: { code: "STUDIO_JUDGMENTS_LOCKED" } });
     expect(attachmentsIn(session, "01")).toEqual([]);
+  });
+});
+
+describe("images no judgment cites yet", () => {
+  test("a ready round keeps the newest sixteen, and every image a judgment cites", () => {
+    const { session } = rootWithDemoSession();
+    const cited = stored(locate(session, "02"), RED);
+    putJudgments(locate(session, "02"), judgmentsCiting([cited]));
+    const uploads = Array.from({ length: MAX_UNCITED_ATTACHMENTS + 3 }, (_, index) => {
+      const attachment = stored(locate(session, "02"), solidPng(8, 8, [index, 0, 0]));
+      // Stored a second apart, as far as the folder can tell.
+      const at = new Date(Date.UTC(2026, 11, 2, 10, 0, index));
+      utimesSync(join(session, "rounds/02/attachments", attachment.file), at, at);
+      return attachment.file;
+    });
+    const last = stored(locate(session, "02"), BLUE);
+    const kept = attachmentsIn(session);
+    expect(kept).toHaveLength(MAX_UNCITED_ATTACHMENTS + 1);
+    expect(kept).toContain(cited.file);
+    expect(kept).toContain(last.file);
+    // The four oldest went: three over the limit, and one to make room for the last.
+    for (const file of uploads.slice(0, 4)) {
+      expect(kept).not.toContain(file);
+    }
+    expect(validateSession(session)).toEqual([]);
+  });
+
+  test("an image sent again is kept as the newest", () => {
+    const { session } = rootWithDemoSession();
+    const first = stored(locate(session, "02"), RED);
+    const long = new Date(Date.UTC(2020, 0, 1));
+    utimesSync(join(session, "rounds/02/attachments", first.file), long, long);
+    for (let index = 0; index < MAX_UNCITED_ATTACHMENTS; index += 1) {
+      stored(locate(session, "02"), solidPng(8, 8, [index, 9, 0]));
+    }
+    expect(attachmentsIn(session)).not.toContain(first.file);
+    stored(locate(session, "02"), RED);
+    stored(locate(session, "02"), BLUE);
+    expect(attachmentsIn(session)).toContain(first.file);
   });
 });
 

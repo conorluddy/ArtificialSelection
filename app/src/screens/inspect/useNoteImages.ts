@@ -1,4 +1,4 @@
-import { MAX_ATTACHMENTS_PER_JUDGMENT } from "@session/contract";
+import { ATTACHMENT_REFUSALS, MAX_ATTACHMENTS_PER_JUDGMENT } from "@session/contract";
 import { type DragEvent, useEffect, useRef, useState } from "react";
 import { asId, type CategoryId, type JudgmentId } from "../../domain/ids";
 import type { Result } from "../../domain/result";
@@ -147,8 +147,6 @@ export function useIgnoreStrayFileDrops(): void {
 
 // === PRIVATE HELPERS ===
 
-const TOO_MANY = `A note holds at most ${MAX_ATTACHMENTS_PER_JUDGMENT} images. Remove one before adding another.`;
-
 /** Stores one file and names it on the target. Returns why not, or null when it is on the note. */
 async function attachOne(
   options: NoteImagesOptions,
@@ -156,7 +154,7 @@ async function attachOne(
   file: File,
 ): Promise<string | null> {
   if (options.countFor(target) >= MAX_ATTACHMENTS_PER_JUDGMENT) {
-    return TOO_MANY;
+    return ATTACHMENT_REFUSALS.tooMany;
   }
   const stored = await options.upload(file);
   if (!stored.ok) {

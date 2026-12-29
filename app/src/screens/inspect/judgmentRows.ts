@@ -1,4 +1,4 @@
-import { MAX_ATTACHMENTS_PER_JUDGMENT } from "@session/contract";
+import { ATTACHMENT_REFUSALS, MAX_ATTACHMENTS_PER_JUDGMENT } from "@session/contract";
 import { type CategoryId, createId, type JudgmentId } from "../../domain/ids";
 import { fail, type Result, succeed } from "../../domain/result";
 import type { Attachment, Category, Judgment } from "../../domain/studio.types";
@@ -76,10 +76,7 @@ export function judgmentWithImage(
   }
   const attachments = existing?.attachments ?? [];
   if (attachments.length >= MAX_ATTACHMENTS_PER_JUDGMENT) {
-    return fail(
-      "invalid-input",
-      `A note holds at most ${MAX_ATTACHMENTS_PER_JUDGMENT} images. Remove one before adding another.`,
-    );
+    return fail("invalid-input", ATTACHMENT_REFUSALS.tooMany);
   }
   const categoryId = target.kind === "category" ? target.categoryId : (existing?.categoryId ?? null);
   return succeed({

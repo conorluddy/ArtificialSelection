@@ -31,7 +31,7 @@ A judgment in `judgments.json` gains `attachments`: an array of `{ file, width_p
 
 The review page writes in two steps. `POST …/rounds/:NN/attachments` takes the raw bytes, at most 10 MB, under the same write header as every other write, and answers `{ file, width_px, height_px }`. It is refused unless the round is `ready`. The same bytes give the same name, so sending them twice stores one file. The judgment then names the file through the existing judgments endpoint, as part of the whole file. `GET …/rounds/:NN/attachments/:file` serves it, as variant images are served.
 
-Two rules join the session check: a file a judgment names must exist in the round's `attachments/` (`STUDIO_ATTACHMENT_MISSING`), and its content must hash to its name (`STUDIO_ATTACHMENT_CHANGED`). A file that no judgment names is allowed while the round is `ready`, because an upload comes before the judgment that names it and a removed image leaves its file behind. Sending the round removes the files nothing names, so a judged round holds exactly the images its judgments cite.
+Two rules join the session check: a file a judgment names must exist in the round's `attachments/` (`STUDIO_ATTACHMENT_MISSING`), and its content must hash to its name (`STUDIO_ATTACHMENT_CHANGED`). A file that no judgment names is allowed while the round is `ready`, because an upload comes before the judgment that names it and a removed image leaves its file behind. A ready round keeps at most 16 such files: storing another removes the oldest beyond that, so abandoned uploads do not pile up. Sending the round removes all the files nothing names, so a judged round holds exactly the images its judgments cite.
 
 The agent's tools never write attachments. `get_feedback` returns each attachment with the absolute path of its file, on the judgment it belongs to.
 
@@ -44,6 +44,6 @@ The contract moves to 1.4.0.
 - The HTTP API now accepts a binary body on one route. It is bound to loopback and guarded by the write header like the others, but it is the first route through which a web page can put bytes it chose on disk, so the format check and the size limit are part of the contract.
 - `attachments/` holds records, unlike `crops/` beside it, which is derived and safe to delete. Deleting a cited attachment makes the session invalid.
 - Every write validates the whole session, which now hashes each attachment file. A round can hold up to 40 MB per judgment; in practice a few screenshots.
-- Between an upload and the save that names it, or after an image is removed from a note, a file nothing names sits in the round folder until the round is sent.
+- Between an upload and the save that names it, or after an image is removed from a note, a file nothing names sits in the round folder until the round is sent or sixteen newer ones have arrived. A judgment that names a file removed that way is refused, and the image must be attached again.
 - A 1.3.0 folder opens unchanged. A program that only knows 1.3.0 and is strict about fields will refuse a `judgments.json` whose judgments carry `attachments`.
 - An attachment belongs to one judgment in one round. Making it a session-wide reference, or attaching one to the round note, is left to later work.

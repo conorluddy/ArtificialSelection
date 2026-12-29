@@ -6,6 +6,7 @@ import { addAttachment } from "../session/attachments.js";
 import { putCategories } from "../session/categoryWrites.js";
 import {
   ATTACHMENT_FILE_PATTERN,
+  ATTACHMENT_REFUSALS,
   MAX_ATTACHMENT_BYTES,
   ROUND_DIRECTION_IDS,
   ROUND_DIRECTORY_PATTERN,
@@ -152,8 +153,12 @@ function routeRound(exchange: Exchange, sessionDirectory: string, roundName: str
     return routeWrite(exchange, { sessionDirectory, roundDirectory, roundName }, action);
   }
   if (action === SESSION_PATHS.attachments && file === undefined) {
-    return receiveBody(exchange, "POST", MAX_ATTACHMENT_BYTES, (bytes) =>
-      storeAttachment(exchange, { sessionDirectory, roundDirectory, roundName }, bytes),
+    return receiveBody(
+      exchange,
+      "POST",
+      MAX_ATTACHMENT_BYTES,
+      (bytes) => storeAttachment(exchange, { sessionDirectory, roundDirectory, roundName }, bytes),
+      ATTACHMENT_REFUSALS.tooLarge,
     );
   }
   // Only a name an upload could have produced is served, so nothing else put in the folder is.
@@ -199,6 +204,7 @@ function receiveBody(
   expectedMethod: "PUT" | "POST",
   maxBytes: number,
   write: (bytes: Buffer) => void,
+  tooLargeMessage = `Request body too large; the limit is ${Math.floor(maxBytes / (1024 * 1024))} MB.`,
 ) {
   if (exchange.method !== expectedMethod) {
     return sendProblem(exchange, 405, "METHOD_NOT_ALLOWED", `Use ${expectedMethod}.`);
@@ -208,8 +214,7 @@ function receiveBody(
   }
   readBody(exchange.request, maxBytes, (bytes) => {
     if (bytes === undefined) {
-      const limit = `${Math.floor(maxBytes / (1024 * 1024))} MB`;
-      return sendProblem(exchange, 413, "INVALID_ARGUMENT", `Request body too large; the limit is ${limit}.`);
+      return sendProblem(exchange, 413, "INVALID_ARGUMENT", tooLargeMessage);
     }
     // This runs after the request handler has returned, so nothing above it catches what it throws.
     try {

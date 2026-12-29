@@ -401,7 +401,7 @@ describe("images on a note, on a ready round", () => {
       target: { files: [new File(["not an image"], "notes.txt", { type: "text/plain" })] },
     });
     const alert = await within(dialog).findByRole("alert");
-    expect(alert.textContent).toMatch(/^Image not added\. That file is not a PNG, JPEG or WebP/);
+    expect(alert.textContent).toMatch(/^Image not added\. Only a PNG, JPEG or WebP image/);
     expect(client.putLog.flatMap((put) => put.judgments.judgments)).toEqual([]);
   });
 
