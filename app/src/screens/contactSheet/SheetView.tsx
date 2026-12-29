@@ -84,7 +84,11 @@ export function SheetView({ data, navigate }: { data: SheetData; navigate: Navig
       <div className={styles.heading}>
         <h2 className={styles.roundName}>{round.name ?? `Round ${round.number}`}</h2>
         <span className={styles.lineage}>{describeLineage(data)}</span>
-        <ReferenceStrip references={data.workspace.references} />
+        <ReferenceStrip
+          references={data.workspace.references}
+          workspaceId={data.workspace.id}
+          navigate={navigate}
+        />
         <span className={styles.spacer} />
         <span className={styles.state} role="status" aria-live="polite">
           {describeRoundState(round.status, variants.length)}

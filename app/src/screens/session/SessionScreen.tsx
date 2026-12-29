@@ -1,5 +1,6 @@
 import { GlassPanel, StatusMessage } from "@ui";
 import { useEffect } from "react";
+import { BriefSummary } from "../../components/BriefSummary";
 import { ReferenceGroups } from "../../components/References";
 import { asId, type WorkspaceId } from "../../domain/ids";
 import { succeed } from "../../domain/result";
@@ -62,27 +63,8 @@ export function SessionScreen({ route, navigate }: ScreenProps<"session">) {
         <StatusMessage code="STATUS · WAITING FOR ROUND 1" role="status">
           The agent has the brief and is preparing the first round. Designs appear here as they are rendered.
         </StatusMessage>
-        <dl className={styles.brief} aria-label="Brief">
-          <dt>DIRECTION</dt>
-          <dd>{brief.direction}</dd>
-          <dt>COPY</dt>
-          <dd>
-            {brief.requiredCopy.length === 0 ? (
-              "None"
-            ) : (
-              <ul className={styles.copy}>
-                {brief.requiredCopy.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
-            )}
-          </dd>
-          <dt>CANVAS</dt>
-          <dd>
-            {brief.canvas.widthPx} × {brief.canvas.heightPx} PX · UP TO {brief.maxVariants} PER ROUND
-          </dd>
-        </dl>
-        <ReferenceGroups references={references} />
+        <BriefSummary brief={brief} />
+        <ReferenceGroups references={references} rounds={[]} />
       </GlassPanel>
     </ScreenFrame>
   );

@@ -35,6 +35,10 @@ export function formatRoute(route: Route): string {
       return joinPath("w", route.workspaceId, "marked");
     case "categories":
       return joinPath("w", route.workspaceId, "settings", "categories");
+    case "references":
+      return route.referenceId === undefined
+        ? joinPath("w", route.workspaceId, "references")
+        : joinPath("w", route.workspaceId, "references", route.referenceId);
     case "notFound":
       return route.path;
   }
@@ -90,6 +94,12 @@ const ROUTE_PATTERNS: readonly RoutePattern[] = [
   pattern("/w/:w/history", (p) => ({ name: "history", workspaceId: required(p.w) })),
   pattern("/w/:w/marked", (p) => ({ name: "marked", workspaceId: required(p.w) })),
   pattern("/w/:w/settings/categories", (p) => ({ name: "categories", workspaceId: required(p.w) })),
+  pattern("/w/:w/references", (p) => ({ name: "references", workspaceId: required(p.w) })),
+  pattern("/w/:w/references/:ref", (p) => ({
+    name: "references",
+    workspaceId: required(p.w),
+    referenceId: required(p.ref),
+  })),
 ];
 
 function required(value: string | undefined): string {

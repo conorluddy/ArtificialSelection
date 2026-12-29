@@ -1,0 +1,27 @@
+.panel {
+  width: min(1200px, calc(100% - 24px));
+  margin: 12px auto 72px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--sel-font-size-title);
+  font-weight: 300;
+  letter-spacing: -0.01em;
+  color: var(--sel-text-primary);
+}
+
+.empty {
+  margin: 0;
+  color: var(--sel-text-secondary);
+}
