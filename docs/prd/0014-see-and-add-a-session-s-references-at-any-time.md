@@ -69,7 +69,7 @@ What the agent is told:
 
 Keeping what exists working:
 
-17. A session folder written at contract 1.3.0 or earlier MUST stay valid, and its references MUST show as files the agent was given.
+17. A session folder written at contract 1.4.0 or earlier MUST stay valid, and its references MUST show as files the agent was given.
 18. The References page MUST be usable with the keyboard alone, and each control MUST have an accessible name.
 19. On the project site, which has no server, the References page MUST show the session's references, and a reference added there MUST stay in the tab.
 20. The record of how a reference arrived changes the contract, so an ADR for this PRD MUST record its shape and the contract version before code.
