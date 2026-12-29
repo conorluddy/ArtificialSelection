@@ -28,6 +28,7 @@ import {
   referenceEditSchema,
   referenceManifestSchema,
 } from "./records.js";
+import { applyReferenceEdit, pageReferenceEntry, referenceIdFor } from "./referenceRules.js";
 import { fail, failWithIssues, ok, type Result } from "./result.js";
 import { readJson, sha256OfFile, snapshotFile, writeJson } from "./sessionFiles.js";
 import { type StudioContext, sessionDirectoryFor } from "./sessionOperations.js";
@@ -100,16 +101,19 @@ export function addReference(
   const extension = extname(name).replace(/[^A-Za-z0-9.]/g, "");
   const stem = variant
     ? `r${String(variant.round).padStart(2, "0")}-${variant.variant_id}`
-    : slug(basename(name, extname(name)));
-  return storeNew(context, session, loaded.value, {
-    stem,
-    extension,
-    sha256,
+    : basename(name, extname(name));
+  const id = referenceIdFor(stem, manifest.references);
+  const entry: ReferenceEntry = {
+    id,
+    // Named after the ID, so the file name is always one the review page can serve.
+    file: `${id}${extension}`,
     role: request.role ?? "guide",
-    note: request.note ?? null,
+    sha256,
     provenance: variant ?? { kind: "file", source_path: sourcePath },
-    write: (destination) => copyFileSync(sourcePath, destination),
-  });
+    note: request.note ?? null,
+    added_at: context.now().toISOString(),
+  };
+  return storeNew(session, loaded.value, entry, (destination) => copyFileSync(sourcePath, destination));
 }
 
 /**
@@ -139,17 +143,14 @@ export function addPageReference(
   if (existing) {
     return ok({ session, reference: existing, created: false, changed: false, kept: [] });
   }
-  return storeNew(context, session, loaded.value, {
-    stem: fileName ? slug(basename(fileName, extname(fileName))) : "pasted",
-    extension: header.format === "jpeg" ? ".jpg" : `.${header.format}`,
+  const entry = pageReferenceEntry({
+    entries: loaded.value.manifest.references,
+    fileName,
+    format: header.format,
     sha256,
-    role: "guide",
-    note: null,
-    provenance: { kind: "page", file_name: fileName },
-    // The person chose the role on the page, the default included, so the agent's tool leaves it alone.
-    setOnPage: ["role"],
-    write: (destination) => writeFileSync(destination, bytes),
+    now: context.now().toISOString(),
   });
+  return storeNew(session, loaded.value, entry, (destination) => writeFileSync(destination, bytes));
 }
 
 /**
@@ -178,29 +179,10 @@ export function editReference(
   if (!existing) {
     return fail("STUDIO_REFERENCE_UNKNOWN", `Session ${session} has no reference "${id}". Reload the page.`);
   }
-  const now = context.now().toISOString();
-  const note = edit.data.note === null || edit.data.note.trim() === "" ? null : edit.data.note;
-  const isRetired = Boolean(existing.retired_at);
-  const setOnPage = new Set(existing.set_on_page ?? []);
-  if (note !== existing.note) {
-    setOnPage.add("note");
-  }
-  if (edit.data.role !== existing.role) {
-    setOnPage.add("role");
-  }
-  const isChanged =
-    note !== existing.note || edit.data.role !== existing.role || edit.data.retired !== isRetired;
-  if (!isChanged) {
+  const updated = applyReferenceEdit(existing, edit.data, context.now().toISOString());
+  if (updated === existing) {
     return ok({ session, reference: existing, changed: false });
   }
-  const updated: ReferenceEntry = {
-    ...existing,
-    role: edit.data.role,
-    note,
-    changed_at: now,
-    retired_at: edit.data.retired ? (existing.retired_at ?? now) : null,
-    ...(setOnPage.size > 0 ? { set_on_page: [...setOnPage].sort() } : {}),
-  };
   const written = replaceEntry(loaded.value, updated);
   return written.ok ? ok({ session, reference: updated, changed: true }) : written;
 }
@@ -211,20 +193,6 @@ interface LoadedManifest {
   directory: string;
   manifestPath: string;
   manifest: ReferenceManifest;
-}
-
-interface NewReference {
-  /** What the id is made from; a number is added when it is taken. */
-  stem: string;
-  /** With its dot, or empty. */
-  extension: string;
-  sha256: string;
-  role: ReferenceRole;
-  note: string | null;
-  provenance: ReferenceProvenance;
-  setOnPage?: ReferenceEntry["set_on_page"];
-  /** Puts the file at its place in references/. */
-  write(destination: string): void;
 }
 
 function loadManifest(context: StudioContext, session: string): Result<LoadedManifest> {
@@ -253,34 +221,22 @@ function loadManifest(context: StudioContext, session: string): Result<LoadedMan
       );
 }
 
-/** Copies or writes the file, records it, and takes both back if the session is no longer valid. */
+/** Puts the file in references/ with `write`, records the entry, and takes both back if the session is no longer valid. */
 function storeNew(
-  context: StudioContext,
   session: string,
   loaded: LoadedManifest,
-  added: NewReference,
+  entry: ReferenceEntry,
+  write: (destination: string) => void,
 ): Result<AddedReference> {
   const { directory, manifestPath, manifest } = loaded;
-  const id = uniqueId(added.stem, manifest.references);
-  // Named after the ID, so the file name is always one the review page can serve.
-  const fileName = `${id}${added.extension}`;
-  const entry: ReferenceEntry = {
-    id,
-    file: fileName,
-    role: added.role,
-    sha256: added.sha256,
-    provenance: added.provenance,
-    note: added.note,
-    added_at: context.now().toISOString(),
-    ...(added.setOnPage ? { set_on_page: added.setOnPage } : {}),
-  };
+  const fileName = entry.file;
   const referencesDirectory = join(directory, SESSION_PATHS.references);
   const destination = join(referencesDirectory, fileName);
   mkdirSync(referencesDirectory, { recursive: true });
   const restoreManifest = snapshotFile(manifestPath);
   // Through a temporary file and a rename, so the session is never read with half an image under a full name.
   const temporaryPath = join(referencesDirectory, `.${fileName}.tmp`);
-  added.write(temporaryPath);
+  write(temporaryPath);
   renameSync(temporaryPath, destination);
   writeManifest(manifestPath, [...manifest.references, entry]);
   const issues = validateSession(directory);
@@ -394,25 +350,4 @@ function variantAt(
     (variant) => variant.image === `${SESSION_PATHS.variants}/${file}`,
   );
   return record ? { kind: "variant", session, round: Number(roundName), variant_id: record.id } : undefined;
-}
-
-function uniqueId(base: string, entries: ReferenceEntry[]): string {
-  const root = base || "reference";
-  const taken = new Set(entries.map((entry) => entry.id));
-  for (let suffix = 1; ; suffix += 1) {
-    const candidate = suffix === 1 ? root : `${root}-${suffix}`;
-    if (!taken.has(candidate)) {
-      return candidate;
-    }
-  }
-}
-
-function slug(value: string): string {
-  return value
-    .normalize("NFKD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 48);
 }

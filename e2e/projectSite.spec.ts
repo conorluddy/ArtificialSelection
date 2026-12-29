@@ -3,6 +3,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { expect, test } from "@playwright/test";
+import { solidPng } from "../src/session/testing.js";
 import { collectPageErrors, markRegionAndRate } from "./person.js";
 
 // The project site: the review page built with no server behind it, over the session committed in
@@ -76,6 +77,31 @@ test("a visitor lands in the committed round and can judge and send it, all in t
   await test.step("the brief is a link away, with no server", async () => {
     await page.getByRole("link", { name: "Brief and references, 0 references" }).click();
     await expect(page.getByRole("region", { name: "Brief" }).getByText("DIRECTION")).toBeVisible();
+    await expect(page.getByText(/This session has no references/)).toBeVisible();
+  });
+
+  await test.step("a reference added with no server stays in the tab, and is gone after a reload", async () => {
+    await expect(page.getByText("In this demo, changes stay in this tab.")).toBeVisible();
+    await page.getByLabel("Image file for a new reference").setInputFiles({
+      name: "swatch.png",
+      mimeType: "image/png",
+      buffer: solidPng(60, 40, [220, 90, 30]),
+    });
+    await page.getByRole("form", { name: "New reference" }).getByLabel("Your note").fill("This orange.");
+    await page.getByRole("button", { name: "ADD REFERENCE" }).click();
+    const guides = page.getByRole("region", { name: "guide references" });
+    await expect(guides.getByText("This orange.")).toBeVisible();
+    const isShown = await guides
+      .getByRole("img")
+      .evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth === 60);
+    expect(isShown).toBe(true);
+    await page.getByRole("button", { name: "Retire swatch" }).click();
+    await expect(page.getByRole("region", { name: "retired references" })).toBeVisible();
+
+    await page.goBack();
+    await expect(page.getByRole("link", { name: "Brief and references, 0 references" })).toBeVisible();
+    await page.goForward();
+    await page.reload();
     await expect(page.getByText(/This session has no references/)).toBeVisible();
     await page.goBack();
   });

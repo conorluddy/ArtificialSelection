@@ -1,7 +1,7 @@
 import { GlassPanel, StatusMessage } from "@ui";
 import { useEffect } from "react";
 import { BriefSummary } from "../../components/BriefSummary";
-import { ReferenceGroups } from "../../components/References";
+import { SessionReferences } from "../../components/References";
 import { asId, type WorkspaceId } from "../../domain/ids";
 import { succeed } from "../../domain/result";
 import { useStudioQuery } from "../../services/useStudioQuery";
@@ -64,7 +64,7 @@ export function SessionScreen({ route, navigate }: ScreenProps<"session">) {
           The agent has the brief and is preparing the first round. Designs appear here as they are rendered.
         </StatusMessage>
         <BriefSummary brief={brief} />
-        <ReferenceGroups references={references} rounds={[]} />
+        <SessionReferences references={references} rounds={[]} />
       </GlassPanel>
     </ScreenFrame>
   );

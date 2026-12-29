@@ -2,6 +2,8 @@ import type {
   AttachmentRecord,
   CategoriesRecord,
   JudgmentsRecord,
+  ReferenceEdit,
+  ReferenceEntry,
   ReferenceManifest,
   RoundDirection,
   RoundRecord,
@@ -9,7 +11,7 @@ import type {
   VariantRecord,
 } from "@session/records";
 import type { SessionIssue } from "@session/session.types";
-import { API_PREFIX, WRITE_HEADER } from "../../../src/product";
+import { API_PREFIX, FILE_NAME_HEADER, WRITE_HEADER } from "../../../src/product";
 import { fail, type Result, succeed } from "../domain/result";
 
 // The session API of the Artificial Selection server, on loopback, and of the Vite dev server over the demo
@@ -74,6 +76,22 @@ export interface SessionClient {
    * file. Refused when it is not a PNG, JPEG or WebP, when it is too large, and once the round is judged.
    */
   putAttachment(sessionId: string, directory: string, image: Blob): Promise<Result<AttachmentRecord>>;
+  /**
+   * Adds an image as a reference of the session: a guide with no note, for `putReference` to fill in. `fileName`
+   * is the browser's name for it, null for a paste. An image that is already a reference stores nothing and
+   * comes back with `created` false. Refused when it is not a PNG, JPEG or WebP, or is too large.
+   */
+  postReference(
+    sessionId: string,
+    image: Blob,
+    fileName: string | null,
+  ): Promise<Result<{ reference: ReferenceEntry; created: boolean }>>;
+  /** The person's note, role and whether it is retired, for one reference. Allowed whatever the rounds' status. */
+  putReference(
+    sessionId: string,
+    referenceId: string,
+    edit: ReferenceEdit,
+  ): Promise<Result<{ reference: ReferenceEntry }>>;
   /** Where the browser loads a variant image; `image` is relative to the round folder (variants/v01.png). */
   variantImageUrl(sessionId: string, directory: string, image: string): string;
   /** Where the browser loads a reference image; `file` is relative to references/. */
@@ -151,6 +169,19 @@ export function createHttpSessionClient(
         headers: { "content-type": image.type || "application/octet-stream", [WRITE_HEADER]: "1" },
         body: image,
       }),
+    postReference: (sessionId, image, fileName) =>
+      request(`${sessionUrl(sessionId)}/references`, {
+        method: "POST",
+        headers: {
+          "content-type": image.type || "application/octet-stream",
+          [WRITE_HEADER]: "1",
+          // Percent-encoded: a header carries no accents or spaces as they are.
+          ...(fileName ? { [FILE_NAME_HEADER]: encodeURIComponent(fileName) } : {}),
+        },
+        body: image,
+      }),
+    putReference: (sessionId, referenceId, edit) =>
+      request(`${sessionUrl(sessionId)}/references/${encodeURIComponent(referenceId)}`, write("PUT", edit)),
     variantImageUrl: (sessionId, directory, image) =>
       `${roundUrl(sessionId, directory)}/variants/${encodeURIComponent(image.replace(/^variants\//, ""))}`,
     referenceImageUrl: (sessionId, file) => `${sessionUrl(sessionId)}/references/${encodeURIComponent(file)}`,

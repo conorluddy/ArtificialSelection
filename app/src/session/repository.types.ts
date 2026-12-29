@@ -4,6 +4,7 @@ import type {
   Attachment,
   Category,
   Judgment,
+  Reference,
   Region,
   RegionRect,
   Round,
@@ -18,7 +19,7 @@ import type { SentRound } from "./sessionClient";
 
 // === OBSERVABLE SIDE EFFECTS ===
 
-export type RecordKind = "workspace" | "round" | "region" | "judgment" | "flag" | "category";
+export type RecordKind = "workspace" | "round" | "region" | "judgment" | "flag" | "category" | "reference";
 
 export interface Change {
   action: "created" | "updated" | "deleted";
@@ -61,12 +62,41 @@ export interface NewJudgment {
   attachments?: readonly Attachment[];
 }
 
+/** What the person gives a reference on the page. */
+export interface ReferenceDetails {
+  role: Reference["role"];
+  /** Stored as typed; empty means no note. */
+  note: string | null;
+}
+
+/** `isNew` false: the image was already a reference of the session, returned as it stands and unchanged. */
+export interface AddedReference {
+  reference: Reference;
+  isNew: boolean;
+}
+
 // === REPOSITORY ===
 
 export interface StudioRepository {
   getWorkspace(id: WorkspaceId): Promise<Result<Workspace>>;
   /** Category order is written to the session folder; a refused write leaves the order as it was. */
   updateWorkspace(id: WorkspaceId, edit: WorkspaceEdit): Promise<Result<Mutation<Workspace>>>;
+
+  /**
+   * Adds an image the person dropped, pasted or chose as a reference, with the role and note they gave it.
+   * `fileName` is null for a paste. Allowed whatever the rounds' status. Refused when it is not a PNG, JPEG or
+   * WebP, or is too large.
+   */
+  addReference(
+    image: Blob,
+    fileName: string | null,
+    details: ReferenceDetails,
+  ): Promise<Result<Mutation<AddedReference>>>;
+  /** The person's note and role for a reference, and whether it is retired. Applies from the next round. */
+  updateReference(
+    id: string,
+    edit: ReferenceDetails & { isRetired: boolean },
+  ): Promise<Result<Mutation<Reference>>>;
 
   /** Oldest first. */
   listRounds(workspaceId: WorkspaceId): Promise<Result<readonly Round[]>>;

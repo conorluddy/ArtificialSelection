@@ -20,7 +20,7 @@ export interface Workspace {
   createdAt: string;
 }
 
-/** An image the person gave the agent with the brief. */
+/** What the agent is told to aim at: given with the brief, or added on the page at any time. */
 export interface Reference {
   id: string;
   imageUrl: string;
@@ -28,13 +28,21 @@ export interface Reference {
   role: "fixed" | "guide";
   /** The person's own words. Agent observations are never merged in. */
   note: string | null;
-  provenance: { kind: "file"; sourcePath: string };
+  provenance: ReferenceArrival;
+  /** Kept and shown, but the agent no longer follows it. Only the person retires or restores one. */
+  isRetired: boolean;
   /** Its name inside references/, shown when there is no preview. */
   fileName: string;
   /** False for a font, a palette file or anything else the browser cannot show as an image. */
   isImage: boolean;
   addedAt: string;
 }
+
+/** How a reference arrived: a file the agent was given, an image added on the page, or a variant's image. */
+export type ReferenceArrival =
+  | { kind: "file"; sourcePath: string }
+  | { kind: "page"; fileName: string | null }
+  | { kind: "variant"; session: string; round: number; variantFileId: string };
 
 export interface Brief {
   direction: string;

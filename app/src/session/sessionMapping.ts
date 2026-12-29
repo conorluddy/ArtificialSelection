@@ -19,6 +19,7 @@ import type {
   Judgment,
   JudgmentSnapshot,
   Reference,
+  ReferenceArrival,
   Region,
   RegionRect,
   Round,
@@ -67,7 +68,8 @@ export function toReference(entry: ReferenceEntry, imageUrl: string): Reference 
     imageUrl,
     role: entry.role,
     note: entry.note,
-    provenance: { kind: "file", sourcePath: entry.provenance.source_path },
+    provenance: toArrival(entry.provenance),
+    isRetired: Boolean(entry.retired_at),
     fileName: entry.file,
     isImage: PREVIEWABLE_FILE.test(entry.file),
     addedAt: entry.added_at,
@@ -217,6 +219,22 @@ export function fromJudgment(judgment: Judgment, category: Category | undefined)
 
 /** The formats the page shows as an image; any other reference is listed by name. */
 const PREVIEWABLE_FILE = /\.(png|jpe?g|webp)$/i;
+
+function toArrival(provenance: ReferenceEntry["provenance"]): ReferenceArrival {
+  switch (provenance.kind) {
+    case "file":
+      return { kind: "file", sourcePath: provenance.source_path };
+    case "page":
+      return { kind: "page", fileName: provenance.file_name };
+    case "variant":
+      return {
+        kind: "variant",
+        session: provenance.session,
+        round: provenance.round,
+        variantFileId: provenance.variant_id,
+      };
+  }
+}
 
 function toRect(rect: RegionRecord["rect"]): RegionRect {
   return { xPx: rect.x_px, yPx: rect.y_px, widthPx: rect.width_px, heightPx: rect.height_px };

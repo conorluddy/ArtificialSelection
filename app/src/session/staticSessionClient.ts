@@ -8,7 +8,7 @@ import type { SessionClient } from "./sessionClient";
 
 // The session client for a page with no server behind it: the project site. Sessions come from one JSON file
 // exported from committed session folders, and images are plain files beside it. Marks, ratings, category edits,
-// images attached to notes and sending a round all work, held in memory for as long as the tab is open; nothing
+// images attached to notes, references and sending a round all work, held in memory for as long as the tab is open; nothing
 // is written or sent anywhere.
 
 // === PUBLIC API ===
@@ -65,7 +65,13 @@ export function createStaticSessionClient(
     putAttachment: (sessionId, directory, image) =>
       withSessions((client) => client.putAttachment(sessionId, directory, image)),
     variantImageUrl: (sessionId, directory, image) => `${root}/${sessionId}/rounds/${directory}/${image}`,
-    referenceImageUrl: (sessionId, file) => `${root}/${sessionId}/references/${file}`,
+    postReference: (sessionId, image, fileName) =>
+      withSessions((client) => client.postReference(sessionId, image, fileName)),
+    putReference: (sessionId, referenceId, edit) =>
+      withSessions((client) => client.putReference(sessionId, referenceId, edit)),
+    // A reference added in this tab exists only here; one in an exported session is a file beside the others.
+    referenceImageUrl: (sessionId, file) =>
+      loaded?.uploadedReferenceUrl(sessionId, file) ?? `${root}/${sessionId}/references/${file}`,
     // An image attached in this tab exists only here; one in an exported session is a file beside the others.
     attachmentImageUrl: (sessionId, directory, file) =>
       loaded?.uploadedImageUrl(sessionId, directory, file) ??

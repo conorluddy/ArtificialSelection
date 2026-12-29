@@ -1,6 +1,6 @@
 import { GlassPanel, StatusMessage } from "@ui";
 import { BriefSummary } from "../../components/BriefSummary";
-import { ReferenceGroups } from "../../components/References";
+import { SessionReferences } from "../../components/References";
 import { asId, type WorkspaceId } from "../../domain/ids";
 import { succeed } from "../../domain/result";
 import { useStudioQuery } from "../../services/useStudioQuery";
@@ -16,6 +16,7 @@ const TITLE = "Brief and references";
 /**
  * What the agent was told to aim at, reachable from every screen of a session (PRD-0014): the brief, read-only,
  * and every reference at a readable size with the person's note, when it was added and which round first had it.
+ * The person adds, edits, retires and restores references here.
  */
 export function ReferencesScreen({ route, navigate }: ScreenProps<"references">) {
   const workspaceId = asId<WorkspaceId>(route.workspaceId);
@@ -66,19 +67,13 @@ export function ReferencesScreen({ route, navigate }: ScreenProps<"references">)
         </section>
         <section className={styles.section} aria-labelledby="references-heading">
           <h2 id="references-heading" className={styles.heading}>
-            References · {workspace.references.length}
+            References · {workspace.references.filter((reference) => !reference.isRetired).length}
           </h2>
-          {workspace.references.length === 0 ? (
-            <p className={styles.empty}>
-              This session has no references. Give your agent a file and it can add one.
-            </p>
-          ) : (
-            <ReferenceGroups
-              references={workspace.references}
-              rounds={rounds}
-              focusedReferenceId={route.referenceId}
-            />
-          )}
+          <SessionReferences
+            references={workspace.references}
+            rounds={rounds}
+            focusedReferenceId={route.referenceId}
+          />
         </section>
       </GlassPanel>
     </ScreenFrame>

@@ -17,6 +17,8 @@ const SESSION = "e2e-poster";
 const CANVAS = { widthPx: 320, heightPx: 200 };
 const EDITED_GUIDANCE = "Colder and quieter than round 1.";
 const UNRATED_NOTE = "Too cold in this corner.";
+const PAGE_REFERENCE_NOTE = "The type from this, not the colour.";
+const PERSON_LOGO_NOTE = "Keep it exactly as drawn, top left.";
 /** What the person attaches to that note: "more like this". */
 const REFERENCE_IMAGE = solidPng(24, 16, [214, 120, 40]);
 
@@ -45,6 +47,7 @@ interface Feedback {
     shows: Rect;
   }[];
   crops_missing: unknown[];
+  references_changed: { id: string; change: string; note: string | null; path: string }[];
 }
 
 interface Rect {
@@ -141,6 +144,45 @@ test("an agent and a person take a session through two rounds", async ({ page, b
       await page.goBack();
     });
 
+    await test.step("the person adds a reference on the page and rewrites the note on the logo", async () => {
+      await page.getByRole("link", { name: "Brief and references, 1 reference" }).click();
+      await page.getByLabel("Image file for a new reference").setInputFiles({
+        name: "Type sample.png",
+        mimeType: "image/png",
+        buffer: solidPng(120, 80, [200, 180, 40]),
+      });
+      const form = page.getByRole("form", { name: "New reference" });
+      await form.getByLabel("Your note").fill(PAGE_REFERENCE_NOTE);
+      await form.getByRole("button", { name: "ADD REFERENCE" }).click();
+      const guides = page.getByRole("region", { name: "guide references" });
+      await expect(guides.getByText(PAGE_REFERENCE_NOTE)).toBeVisible();
+
+      // It is in the session folder, not only on the page.
+      await page.reload();
+      await expect(guides.getByText(/ADDED ON THIS PAGE/)).toBeVisible();
+      await expect(guides.getByText("NO ROUND HAS BEEN STARTED SINCE IT WAS ADDED")).toBeVisible();
+      await expect(page.getByRole("heading", { name: "References · 2" })).toBeVisible();
+
+      await page.getByRole("button", { name: "Edit logo" }).click();
+      const edit = page.getByRole("form", { name: "Edit logo" });
+      await edit.getByLabel("Your note").fill(PERSON_LOGO_NOTE);
+      await edit.getByRole("button", { name: "SAVE" }).click();
+      await expect(
+        page.getByRole("region", { name: "fixed references" }).getByText(PERSON_LOGO_NOTE),
+      ).toBeVisible();
+      await page.goBack();
+      await expect(page.getByRole("link", { name: "Brief and references, 2 references" })).toBeVisible();
+    });
+
+    await test.step("the agent's own wording for the logo does not replace the person's", async () => {
+      const again = await agent.call<{ changed: boolean; kept: string[]; reference: { note: string } }>(
+        "add_reference",
+        { session: SESSION, file: join(root, "logo.png"), note: "The agent's paraphrase." },
+      );
+      expect(again.data).toMatchObject({ changed: false, reference: { note: PERSON_LOGO_NOTE } });
+      expect(again.data.kept).toHaveLength(1);
+    });
+
     await test.step("mark V-02 with a positive typography judgment", async () => {
       await page.getByRole("button", { name: "Open V-02" }).click();
       await markRegionAndRate(page, {
@@ -193,6 +235,12 @@ test("an agent and a person take a session through two rounds", async ({ page, b
         judgments: { locked: true },
         unjudged_variants: ["v01", "v03"],
       });
+      // What the person did to the references while round 1 was open.
+      expect(feedback.data.references_changed.map(({ id, change, note }) => ({ id, change, note }))).toEqual([
+        { id: "logo", change: "changed", note: PERSON_LOGO_NOTE },
+        { id: "type-sample", change: "added", note: PAGE_REFERENCE_NOTE },
+      ]);
+      expect(existsSync(feedback.data.references_changed[1]?.path ?? "")).toBe(true);
       expect(feedback.data.judgments.regions.map((region) => region.variant_id)).toEqual(["v02", "v02"]);
       expect(feedback.data.judgments.judgments).toEqual([
         expect.objectContaining({
@@ -293,10 +341,22 @@ test("an agent and a person take a session through two rounds", async ({ page, b
     });
 
     await test.step("round 2 starts with the reworded category, and appears for the person", async () => {
-      const { variants, categories, previousDirection, guidance } = await renderRound(agent, root, {
-        variantCount: 2,
-        respondsTo: judgmentIds,
-      });
+      const { variants, categories, previousDirection, guidance, references } = await renderRound(
+        agent,
+        root,
+        {
+          variantCount: 2,
+          respondsTo: judgmentIds,
+        },
+      );
+      // Every reference in use, with what the person changed since round 1 was started.
+      expect(
+        references.map(({ id, role, state, provenance }) => ({ id, role, state, kind: provenance.kind })),
+      ).toEqual([
+        { id: "logo", role: "fixed", state: "changed", kind: "file" },
+        { id: "type-sample", role: "guide", state: "new", kind: "page" },
+      ]);
+      expect(guidance).toContain("Open every reference that is new or changed");
       expect(previousDirection).toBe("refine");
       expect(guidance).toContain("vary one aspect at a time");
       expect(categories.map((category) => category.name)).toEqual(editedOrder);
@@ -346,11 +406,13 @@ async function renderRound(
   categories: { id: string; name: string; guidance: string }[];
   previousDirection: string | null;
   guidance: string;
+  references: { id: string; role: string; state: string; provenance: { kind: string } }[];
 }> {
   const started = await agent.call<{
     round: number;
     categories: { id: string; name: string; guidance: string }[];
     previous_direction: string | null;
+    references: { id: string; role: string; state: string; provenance: { kind: string } }[];
   }>("start_round", { session: SESSION });
   expect(started.isError).toBe(false);
   const variants: { id: string; responds_to: string[] }[] = [];
@@ -373,6 +435,7 @@ async function renderRound(
     categories: started.data.categories,
     previousDirection: started.data.previous_direction,
     guidance: started.guidance ?? "",
+    references: started.data.references,
   };
 }
 
